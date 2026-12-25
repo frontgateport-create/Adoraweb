@@ -96,7 +96,7 @@ main{margin-left:238px;padding:26px;max-width:1180px}
       <label>Seu nome</label><input id="memberName" placeholder="Seu nome completo">
       <label>WhatsApp (com DDD)</label><input id="memberPhone" placeholder="21999998888">
       <label>Sua função</label><select id="memberRole"></select>
-      <label>Código do ministério</label><input id="memberCode" placeholder="Ex.: LOUVE-7K2P" style="text-transform:uppercase">
+      <label>Código do ministério</label><input id="memberCode" placeholder="Ex.: ADORA-7K2P" style="text-transform:uppercase">
       <button class="btn" style="width:100%;margin-top:20px;padding:14px" onclick="requestEntry()">Solicitar entrada no ministério</button>
       <div id="memberWait"></div>
     </div>
@@ -161,12 +161,12 @@ function seed(){
     ],
     schedules:[], unavail:[], messages:[{id:uid(),from:'Equipe',text:'Bem-vindo ao AdoraWeb! Use as Mensagens para falar com o ministério.',me:false,at:Date.now()}],
     integrations:{whatsapp:false,googleCalendar:false,holyrics:false},
-    ministryCode:'LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase(),requests:[]
+    ministryCode:'ADORA-'+Math.random().toString(36).slice(2,6).toUpperCase(),requests:[]
   };
 }
 function save(){localStorage.setItem('adoraweb',JSON.stringify(DB))}
 function load(){try{DB=JSON.parse(localStorage.getItem('adoraweb'))||seed()}catch(e){DB=seed()}
-  if(!DB.ministryCode)DB.ministryCode='LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase();
+  if(!DB.ministryCode)DB.ministryCode='ADORA-'+Math.random().toString(36).slice(2,6).toUpperCase();
   if(!DB.requests)DB.requests=[];
   if(!DB.schedules.length && DB.members.length>=3 && DB.songs.length>=2){
     const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
@@ -574,7 +574,7 @@ function shareInvite(){
   window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
 }
 function newCode(){if(confirm('Gerar um código novo? O código antigo deixa de funcionar.')){
-  DB.ministryCode='LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase();save();RENDER.membros();toast('Novo código: '+DB.ministryCode)}}
+  DB.ministryCode='ADORA-'+Math.random().toString(36).slice(2,6).toUpperCase();save();RENDER.membros();toast('Novo código: '+DB.ministryCode)}}
 function approveRequest(id){
   const r=DB.requests.find(x=>x.id===id);if(!r)return;
   r.status='aprovado';
@@ -674,7 +674,7 @@ const FIREBASE_CONFIG = {
     load();
     const name=$('#loginName').value.trim()||'Líder';
     DB.user={name,email:$('#loginEmail').value.trim(),ministry:$('#loginMinistry').value.trim()||'Ministério de Louvor'};
-    if(DB.ministryCode.length<14)DB.ministryCode='LOUVE-'+[...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+    if(!DB.ministryCode.startsWith('ADORA-')||DB.ministryCode.length<14)DB.ministryCode='ADORA-'+[...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
     me={role:'lider',code:DB.ministryCode,name};
     try{
       const snap=await refOf(me.code).get();
@@ -685,7 +685,7 @@ const FIREBASE_CONFIG = {
   requestEntry=async function(){
     load();
     const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
-    if(!name||!/^LOUVE-[A-Z0-9]+$/.test(code))return alert('Preencha seu nome e o código do ministério.');
+    if(!name||!/^ADORA-[A-Z0-9]+$/.test(code))return alert('Preencha seu nome e o código do ministério.');
     try{
       if(!(await refOf(code).child('ministryCode').get()).exists())return alert('Código não encontrado.');
       const id=uid();
@@ -701,6 +701,7 @@ const FIREBASE_CONFIG = {
   document.head.insertAdjacentHTML('beforeend','<style>'+['editSchedule','delSchedule','editSong','delSong','editMember','delMember','approveRequest','rejectRequest','newCode','saveSettings'].map(f=>'body.membro [onclick^="'+f+'"]').join(',')+'{display:none!important}</style>');
 
   me=session();
+  if(me&&!me.code.startsWith('ADORA-')){localStorage.removeItem(SES);me=null} // código antigo: entrar de novo
   if(me){load();me.role==='lider'?connect():waitApproval()}
 })();
 </script>
