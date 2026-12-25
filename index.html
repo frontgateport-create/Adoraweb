@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>AdoraWeb — Gestão do Ministério de Louvor</title>
+<style>
+:root{--bg:#f4f2fb;--card:#fff;--ink:#211a3d;--muted:#6f6890;--brand:#6d28d9;--brand2:#9333ea;--accent:#f59e0b;--ok:#16a34a;--bad:#dc2626;--line:#e6e1f5;--radius:18px}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{background:var(--bg);color:var(--ink)}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;font-weight:700;font-size:14px}
+.btn{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff}
+.btn-ghost{background:#efe9fd;color:var(--brand)}
+.btn-danger{background:#fee2e2;color:var(--bad)}
+.btn-ok{background:#dcfce7;color:var(--ok)}
+input,select,textarea{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:12px;font-size:14px;background:#fff;color:var(--ink)}
+label{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;display:block;margin:12px 0 5px}
+h1{font-size:26px}h2{font-size:20px;margin-bottom:12px}h3{font-size:16px}
+.muted{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 4px 18px rgba(80,50,160,.05)}
+/* layout */
+#app{display:none;min-height:100vh}
+aside{width:238px;background:linear-gradient(180deg,#2e1065,#4c1d95);color:#fff;padding:22px 14px;position:fixed;inset:0 auto 0 0;display:flex;flex-direction:column;gap:4px;z-index:20}
+aside .logo{font-size:24px;font-weight:900;padding:2px 10px 4px}
+aside .logo span{color:var(--accent)}
+aside .sub{font-size:12px;color:#cdbcf5;padding:0 10px 18px}
+nav button{display:flex;gap:10px;align-items:center;width:100%;background:transparent;color:#e6defc;text-align:left;padding:11px 12px;border-radius:12px}
+nav button.on{background:rgba(255,255,255,.16);color:#fff}
+aside .foot{margin-top:auto;font-size:12px;color:#cdbcf5;padding:10px}
+main{margin-left:238px;padding:26px;max-width:1180px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-bottom:18px}
+.stat .num{font-size:34px;font-weight:900;color:var(--brand)}
+.list{display:grid;gap:12px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:800;background:#efe9fd;color:var(--brand)}
+.pill.ok{background:#dcfce7;color:var(--ok)}.pill.warn{background:#fef3c7;color:#92400e}.pill.bad{background:#fee2e2;color:var(--bad)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.section{display:none}.section.on{display:block;animation:fade .2s}
+@keyframes fade{from{opacity:0;transform:translateY(5px)}to{opacity:1}}
+/* login */
+#login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;background:radial-gradient(ellipse at 20% 0%,#7c3aed33,transparent 55%),linear-gradient(160deg,#2e1065,#17102e)}
+#login .box{background:#fff;border-radius:24px;padding:34px;max-width:420px;width:100%}
+#login .logo{font-size:34px;font-weight:900}#login .logo span{color:var(--accent)}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(25,15,55,.55);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.sheet{background:#fff;border-radius:22px 22px 0 0;padding:24px;width:100%;max-width:620px;max-height:92vh;overflow:auto}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:22px}}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.checks label{display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);margin:0;font-weight:600}
+.checks input{width:auto}
+/* ferramentas */
+.metro-dot{width:110px;height:110px;border-radius:50%;background:#efe9fd;margin:18px auto;display:flex;align-items:center;justify-content:center;font-size:30px;font-weight:900;color:var(--brand);transition:transform .08s,background .08s}
+.metro-dot.beat{background:var(--accent);color:#fff;transform:scale(1.08)}
+.piano{display:flex;gap:3px;overflow-x:auto;padding:8px 0}
+.key{flex:1;min-width:38px;height:150px;background:#fff;border:1.5px solid var(--line);border-radius:0 0 8px 8px;font-size:11px;font-weight:800;color:var(--muted);display:flex;align-items:flex-end;justify-content:center;padding-bottom:8px}
+.key.black{background:#211a3d;color:#fff;height:100px;min-width:30px}
+.key:active{background:#ddd0fb}
+.bar{height:12px;background:#efe9fd;border-radius:999px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--accent))}
+.chatbox{display:grid;gap:8px;max-height:380px;overflow:auto;padding:6px}
+.msg{background:#efe9fd;border-radius:14px;padding:10px 13px;max-width:85%}
+.msg.me{background:var(--brand);color:#fff;margin-left:auto}
+.toast{position:fixed;bottom:86px;left:50%;transform:translateX(-50%);background:#211a3d;color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;font-size:14px;display:none;z-index:80;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media(max-width:820px){
+  aside{inset:auto 0 0 0;width:auto;flex-direction:row;padding:8px;overflow-x:auto}
+  aside .logo,aside .sub,aside .foot{display:none}
+  nav{display:flex;gap:2px}nav button{flex-direction:column;gap:2px;font-size:10px;padding:8px 10px;white-space:nowrap}
+  main{margin:0;padding:18px 14px 96px}
+}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="box">
+    <div class="logo">Adora<span>Web</span></div>
+    <p class="muted" style="margin:6px 0 8px">Escalas, repertório, membros e ferramentas do ministério de louvor — no navegador, sem instalar nada.</p>
+    <div class="row" style="margin:14px 0 4px">
+      <button class="btn" id="tabLeader" style="flex:1" onclick="loginTab('leader')">👑 Sou o líder</button>
+      <button class="btn-ghost" id="tabMember" style="flex:1" onclick="loginTab('member')">🎤 Sou membro</button>
+    </div>
+    <div id="leaderForm">
+      <p class="muted">O primeiro a entrar cadastra a igreja e o ministério e se torna <b>administrador</b> automaticamente.</p>
+      <label>Seu nome</label><input id="loginName" placeholder="Ex.: Carlos Souza" value="Carlos Souza">
+      <label>E-mail</label><input id="loginEmail" type="email" placeholder="voce@email.com">
+      <label>Ministério / Igreja</label><input id="loginMinistry" placeholder="Ex.: Ministério de Louvor — Igreja Central" value="Ministério de Louvor">
+      <button class="btn" style="width:100%;margin-top:20px;padding:14px" onclick="enter()">Criar ministério e entrar como administrador</button>
+    </div>
+    <div id="memberForm" style="display:none">
+      <p class="muted">Peça ao líder o <b>código do ministério</b> ou abra o link de convite que ele enviou. Depois de enviar a solicitação, o líder aprova e você entra na equipe.</p>
+      <label>Seu nome</label><input id="memberName" placeholder="Seu nome completo">
+      <label>WhatsApp (com DDD)</label><input id="memberPhone" placeholder="21999998888">
+      <label>Sua função</label><select id="memberRole"></select>
+      <label>Código do ministério</label><input id="memberCode" placeholder="Ex.: LOUVE-7K2P" style="text-transform:uppercase">
+      <button class="btn" style="width:100%;margin-top:20px;padding:14px" onclick="requestEntry()">Solicitar entrada no ministério</button>
+      <div id="memberWait"></div>
+    </div>
+    <p class="muted" style="margin-top:12px;text-align:center">Demonstração local: os dados ficam salvos neste aparelho (localStorage).</p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <aside>
+    <div class="logo">Adora<span>Web</span></div>
+    <div class="sub" id="sideMinistry">Ministério de Louvor</div>
+    <nav id="nav"></nav>
+    <div class="foot" id="sideUser"></div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <div><h1 id="pageTitle">Início</h1><p class="muted" id="pageSub"></p></div>
+      <button class="btn-ghost" onclick="logout()">Sair</button>
+    </div>
+    <section class="section" id="sec-inicio"></section>
+    <section class="section" id="sec-escalas"></section>
+    <section class="section" id="sec-repertorio"></section>
+    <section class="section" id="sec-membros"></section>
+    <section class="section" id="sec-indisponibilidades"></section>
+    <section class="section" id="sec-mensagens"></section>
+    <section class="section" id="sec-ferramentas"></section>
+    <section class="section" id="sec-relatorios"></section>
+    <section class="section" id="sec-ajustes"></section>
+  </main>
+</div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'}):'—';
+const todayISO=()=>new Date().toISOString().slice(0,10);
+const FUNCOES=['Ministro(a) de Louvor','Vocal','Violão','Guitarra','Baixo','Teclado','Bateria','Percussão','Sax / Sopros','Mídia / Som','Recepção'];
+const TONS=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','Am','Bm','Cm','Dm','Em','Fm','Gm'];
+
+let DB;
+function seed(){
+  const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+  return {
+    user:{name:'Carlos Souza',email:'',ministry:'Ministério de Louvor'},
+    members:[
+      {id:uid(),name:'Ana Paula',role:'Ministro(a) de Louvor',phone:'',email:''},
+      {id:uid(),name:'Bruno Lima',role:'Violão',phone:'',email:''},
+      {id:uid(),name:'Carla Mendes',role:'Vocal',phone:'',email:''},
+      {id:uid(),name:'Diego Santos',role:'Bateria',phone:'',email:''},
+      {id:uid(),name:'Elisa Rocha',role:'Teclado',phone:'',email:''},
+    ],
+    songs:[
+      {id:uid(),title:'Canção de Abertura (exemplo)',artist:'Equipe local',key:'G',bpm:72,folder:'Culto de domingo',lyrics:'[G] Cole aqui a letra e a cifra da música…',link:''},
+      {id:uid(),title:'Louvor de Adoração (exemplo)',artist:'Equipe local',key:'D',bpm:68,folder:'Adoração',lyrics:'[D] Cole aqui a letra e a cifra da música…',link:''},
+      {id:uid(),title:'Celebração (exemplo)',artist:'Equipe local',key:'A',bpm:128,folder:'Celebração',lyrics:'[A] Cole aqui a letra e a cifra da música…',link:''},
+    ],
+    schedules:[], unavail:[], messages:[{id:uid(),from:'Equipe',text:'Bem-vindo ao AdoraWeb! Use as Mensagens para falar com o ministério.',me:false,at:Date.now()}],
+    integrations:{whatsapp:false,googleCalendar:false,holyrics:false},
+    ministryCode:'LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase(),requests:[]
+  };
+}
+function save(){localStorage.setItem('adoraweb',JSON.stringify(DB))}
+function load(){try{DB=JSON.parse(localStorage.getItem('adoraweb'))||seed()}catch(e){DB=seed()}
+  if(!DB.ministryCode)DB.ministryCode='LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase();
+  if(!DB.requests)DB.requests=[];
+  if(!DB.schedules.length && DB.members.length>=3 && DB.songs.length>=2){
+    const inDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)};
+    DB.schedules.push({id:uid(),title:'Culto de Domingo — Manhã',date:inDays(3),time:'09:00',place:'Templo principal',
+      memberIds:DB.members.slice(0,4).map(m=>m.id),songIds:DB.songs.slice(0,2).map(s=>s.id),
+      confirmed:{},published:true,notes:'Chegar 40 min antes para passagem de som.'});
+    save();
+  }
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';setTimeout(()=>el.style.display='none',2600)}
+function openSheet(html){$('#sheet').innerHTML=html;$('#modal').classList.add('on')}
+function closeSheet(){$('#modal').classList.remove('on')}
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeSheet()});
+
+const PAGES=[
+ ['inicio','🏠','Início','Resumo do ministério'],
+ ['escalas','🗓️','Escalas','Cultos, ensaios e confirmações'],
+ ['repertorio','🎵','Repertório','Músicas, tons, cifras e links'],
+ ['membros','👥','Membros','Equipe e funções'],
+ ['indisponibilidades','🚫','Indisponibilidades','Datas em que cada um não pode'],
+ ['mensagens','💬','Mensagens','Conversa da equipe'],
+ ['ferramentas','🎛️','Ferramentas','Metrônomo e piano virtual'],
+ ['relatorios','📊','Relatórios','Participação e músicas mais tocadas'],
+ ['ajustes','⚙️','Ajustes','Ministério, integrações e planos'],
+];
+let page='inicio';
+function renderNav(){
+  $('#nav').innerHTML=PAGES.map(([id,icon,label])=>`<button class="${page===id?'on':''}" onclick="go('${id}')">${icon}<span>${label}</span></button>`).join('');
+  const p=PAGES.find(x=>x[0]===page);$('#pageTitle').textContent=p[2];$('#pageSub').textContent=p[3];
+  $$('.section').forEach(s=>s.classList.toggle('on',s.id==='sec-'+page));
+}
+function go(id){page=id;renderNav();RENDER[id]();window.scrollTo(0,0)}
+function enter(){
+  load();
+  DB.user={name:$('#loginName').value.trim()||'Usuário',email:$('#loginEmail').value.trim(),ministry:$('#loginMinistry').value.trim()||'Ministério de Louvor'};
+  save();
+  $('#login').style.display='none';$('#app').style.display='block';
+  $('#sideMinistry').textContent=DB.user.ministry;
+  $('#sideUser').innerHTML='👑 '+esc(DB.user.name)+' — Administrador'+(DB.user.email?'<br>'+esc(DB.user.email):'')+'<br>Código: '+esc(DB.ministryCode);
+  go('inicio');
+}
+function logout(){$('#app').style.display='none';$('#login').style.display='flex'}
+const memberName=id=>DB.members.find(m=>m.id===id)?.name||'—';
+const songTitle=id=>DB.songs.find(s=>s.id===id)?.title||'—';
+const upcoming=()=>DB.schedules.filter(s=>s.date>=todayISO()).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+
+function scheduleCard(s){
+  const conf=s.memberIds.filter(id=>s.confirmed?.[id]==='sim').length;
+  const conflicts=s.memberIds.filter(id=>DB.unavail.some(u=>u.memberId===id&&s.date>=u.from&&s.date<=u.to));
+  return `<div class="card">
+    <div class="row"><div><h3>${esc(s.title)}</h3>
+    <p class="muted">📅 ${fmtDate(s.date)} às ${esc(s.time)} • 📍 ${esc(s.place||'—')}</p></div>
+    <span class="pill ${s.published?'ok':'warn'}">${s.published?'Publicada':'Rascunho'}</span></div>
+    <div class="chips">${s.memberIds.map(id=>`<span class="pill ${s.confirmed?.[id]==='sim'?'ok':s.confirmed?.[id]==='nao'?'bad':''}">${esc(memberName(id))}${s.confirmed?.[id]==='sim'?' ✓':s.confirmed?.[id]==='nao'?' ✕':''}</span>`).join('')||'<span class="muted">Sem membros escalados</span>'}</div>
+    <p class="muted" style="margin-top:8px">🎵 ${s.songIds.map(songTitle).map(esc).join(' • ')||'Sem músicas'} &nbsp;|&nbsp; Confirmações: ${conf}/${s.memberIds.length}</p>
+    ${conflicts.length?`<p style="color:var(--bad);font-weight:700;font-size:13px;margin-top:6px">⚠️ Indisponível nesta data: ${conflicts.map(memberName).map(esc).join(', ')}</p>`:''}
+    ${s.notes?`<p class="muted" style="margin-top:6px">📝 ${esc(s.notes)}</p>`:''}
+    <div class="row" style="margin-top:12px;justify-content:flex-start">
+      <button class="btn-ghost" onclick="editSchedule('${s.id}')">Editar</button>
+      <button class="btn-ghost" onclick="confirmSheet('${s.id}')">Confirmar presença</button>
+      <button class="btn-ghost" onclick="shareSchedule('${s.id}')">Compartilhar no WhatsApp</button>
+      <button class="btn-danger" onclick="delSchedule('${s.id}')">Excluir</button>
+    </div></div>`;
+}
+
+const RENDER={
+inicio(){
+  const up=upcoming();
+  $('#sec-inicio').innerHTML=`
+   <div class="grid">
+     <div class="card stat"><div class="num">${up.length}</div><p class="muted">Escalas próximas</p></div>
+     <div class="card stat"><div class="num">${DB.members.length}</div><p class="muted">Membros</p></div>
+     <div class="card stat"><div class="num">${DB.songs.length}</div><p class="muted">Músicas no repertório</p></div>
+     <div class="card stat"><div class="num">${DB.unavail.filter(u=>u.to>=todayISO()).length}</div><p class="muted">Indisponibilidades futuras</p></div>
+   </div>
+   <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Próximas escalas</h2>
+   <button class="btn" onclick="editSchedule()">+ Nova escala</button></div>
+   <div class="list">${up.slice(0,3).map(scheduleCard).join('')||'<div class="card muted">Nenhuma escala próxima. Crie a primeira!</div>'}</div>`;
+},
+escalas(){
+  const all=[...DB.schedules].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  $('#sec-escalas').innerHTML=`
+   <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Agenda de escalas</h2>
+   <button class="btn" onclick="editSchedule()">+ Nova escala</button></div>
+   <div class="list">${all.map(scheduleCard).join('')||'<div class="card muted">Nenhuma escala cadastrada.</div>'}</div>`;
+},
+repertorio(){
+  const q=($('#songSearch')?.value||'').toLowerCase();
+  const songs=DB.songs.filter(s=>(s.title+s.artist+s.folder).toLowerCase().includes(q));
+  $('#sec-repertorio').innerHTML=`
+   <div class="row" style="margin-bottom:12px">
+     <input id="songSearch" placeholder="🔎 Buscar música, artista ou pasta…" value="${esc(q)}" oninput="RENDER.repertorio()" style="max-width:380px">
+     <button class="btn" onclick="editSong()">+ Nova música</button></div>
+   <div class="list">${songs.map(s=>`<div class="card">
+     <div class="row"><div><h3>🎵 ${esc(s.title)}</h3><p class="muted">${esc(s.artist||'')} • Pasta: ${esc(s.folder||'Geral')}</p></div>
+     <div><span class="pill">Tom ${esc(s.key)}</span> <span class="pill warn">${s.bpm||'—'} BPM</span></div></div>
+     <div class="row" style="margin-top:12px;justify-content:flex-start">
+       <button class="btn-ghost" onclick="viewSong('${s.id}')">Letra / Cifra</button>
+       <button class="btn-ghost" onclick="editSong('${s.id}')">Editar</button>
+       ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener"><button class="btn-ghost">▶ Ouvir / Ver</button></a>`:''}
+       <button class="btn-danger" onclick="delSong('${s.id}')">Excluir</button>
+     </div></div>`).join('')||'<div class="card muted">Nenhuma música encontrada.</div>'}</div>`;
+  const inp=$('#songSearch'); if(q){inp.focus();inp.setSelectionRange(q.length,q.length)}
+},
+membros(){
+  const pend=DB.requests.filter(r=>r.status==='pendente');
+  $('#sec-membros').innerHTML=`
+   <div class="card" style="margin-bottom:14px;border:2px solid var(--brand)">
+     <div class="row"><div><h3>🔑 Convite da equipe</h3>
+     <p class="muted">Você é o <b>administrador</b> deste ministério. Envie este código aos membros: eles abrem o app, tocam em “Sou membro”, digitam o código e solicitam entrada. Você aprova aqui.</p></div>
+     <div style="text-align:center"><div style="font-size:28px;font-weight:900;letter-spacing:.06em;color:var(--brand)">${esc(DB.ministryCode)}</div>
+     <div class="row" style="justify-content:center;margin-top:6px">
+       <button class="btn-ghost" onclick="copyCode()">Copiar código</button>
+       <button class="btn-ok" onclick="shareInvite()">Enviar no WhatsApp</button>
+       <button class="btn-ghost" onclick="newCode()">Gerar novo</button></div></div></div></div>
+   ${pend.length?`<h2>⏳ Solicitações de entrada (${pend.length})</h2>
+   <div class="list" style="margin-bottom:16px">${pend.map(r=>`<div class="card"><div class="row">
+     <div><h3>🙋 ${esc(r.name)}</h3><p class="muted">${esc(r.role)}${r.phone?' • 📱 '+esc(r.phone):''} • pediu em ${new Date(r.at).toLocaleString('pt-BR')}</p></div>
+     <div class="row"><button class="btn-ok" onclick="approveRequest('${r.id}')">✓ Aprovar e adicionar</button>
+     <button class="btn-danger" onclick="rejectRequest('${r.id}')">Recusar</button></div>
+   </div></div>`).join('')}</div>`:''}
+   <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Equipe do ministério</h2>
+   <button class="btn" onclick="editMember()">+ Novo membro</button></div>
+   <div class="list">${DB.members.map(m=>`<div class="card"><div class="row">
+     <div><h3>👤 ${esc(m.name)}</h3><p class="muted">${esc(m.role)}${m.phone?' • 📱 '+esc(m.phone):''}${m.email?' • ✉️ '+esc(m.email):''}</p></div>
+     <div class="row">
+       ${m.phone?`<a target="_blank" rel="noopener" href="https://wa.me/${m.phone.replace(/\D/g,'')}?text=${encodeURIComponent('Olá '+m.name+'! Você foi convidado(a) para o ministério no AdoraWeb.')}"><button class="btn-ok">Convidar no WhatsApp</button></a>`:''}
+       <button class="btn-ghost" onclick="editMember('${m.id}')">Editar</button>
+       <button class="btn-danger" onclick="delMember('${m.id}')">Excluir</button>
+     </div></div></div>`).join('')||'<div class="card muted">Nenhum membro cadastrado.</div>'}</div>`;
+},
+indisponibilidades(){
+  $('#sec-indisponibilidades').innerHTML=`
+   <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Indisponibilidades</h2>
+   <button class="btn" onclick="editUnavail()">+ Registrar</button></div>
+   <div class="list">${[...DB.unavail].sort((a,b)=>a.from.localeCompare(b.from)).map(u=>`<div class="card"><div class="row">
+     <div><h3>🚫 ${esc(memberName(u.memberId))}</h3>
+     <p class="muted">${fmtDate(u.from)} até ${fmtDate(u.to)}${u.reason?' • '+esc(u.reason):''}</p></div>
+     <button class="btn-danger" onclick="delUnavail('${u.id}')">Excluir</button>
+   </div></div>`).join('')||'<div class="card muted">Nenhuma indisponibilidade registrada.</div>'}</div>
+   <p class="muted" style="margin-top:10px">Ao montar uma escala, o AdoraWeb avisa se alguém escalado estiver indisponível na data.</p>`;
+},
+mensagens(){
+  $('#sec-mensagens').innerHTML=`<div class="card">
+   <h2>💬 Conversa da equipe</h2>
+   <div class="chatbox" id="chatbox">${DB.messages.map(m=>`<div class="msg ${m.me?'me':''}">
+     <b style="font-size:12px">${esc(m.from)}</b><br>${esc(m.text)}
+     <div style="font-size:11px;opacity:.7;margin-top:3px">${new Date(m.at).toLocaleString('pt-BR')}</div></div>`).join('')}</div>
+   <div class="row" style="margin-top:12px">
+     <input id="chatInput" placeholder="Escreva uma mensagem…" style="flex:1" onkeydown="if(event.key==='Enter')sendMsg()">
+     <button class="btn" onclick="sendMsg()">Enviar</button></div></div>`;
+  const c=$('#chatbox');c.scrollTop=c.scrollHeight;
+},
+ferramentas(){
+  $('#sec-ferramentas').innerHTML=`
+   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div class="card" style="text-align:center">
+      <h2>🥁 Metrônomo</h2>
+      <div class="metro-dot" id="metroDot">♩</div>
+      <div style="font-size:40px;font-weight:900"><span id="bpmVal">72</span> <small class="muted">BPM</small></div>
+      <input type="range" min="40" max="220" value="72" id="bpm" oninput="$('#bpmVal').textContent=this.value">
+      <label>Compasso (tempos)</label>
+      <select id="beats"><option>2</option><option>3</option><option selected>4</option><option>6</option></select>
+      <button class="btn" id="metroBtn" style="margin-top:16px;width:100%" onclick="toggleMetro()">▶ Iniciar</button>
+      <button class="btn-ghost" style="margin-top:8px;width:100%" onclick="tapTempo()">👆 Tap tempo (toque no ritmo)</button>
+    </div>
+    <div class="card">
+      <h2>🎹 Piano virtual</h2>
+      <p class="muted">Para tirar o tom da música e aquecer a voz. Toque nas teclas.</p>
+      <div class="piano" id="piano"></div>
+      <p class="muted">Dó central (C4) marcado. Sons gerados no navegador (WebAudio).</p>
+    </div>
+   </div>`;
+  buildPiano();
+},
+relatorios(){
+  const byMember=DB.members.map(m=>({name:m.name,n:DB.schedules.filter(s=>s.memberIds.includes(m.id)).length})).sort((a,b)=>b.n-a.n);
+  const bySong=DB.songs.map(s=>({name:s.title,n:DB.schedules.filter(x=>x.songIds.includes(s.id)).length})).sort((a,b)=>b.n-a.n);
+  const maxM=Math.max(1,...byMember.map(x=>x.n)), maxS=Math.max(1,...bySong.map(x=>x.n));
+  const bars=(arr,max)=>arr.map(x=>`<div style="margin:10px 0"><div class="row"><span>${esc(x.name)}</span><b>${x.n}</b></div>
+    <div class="bar"><i style="width:${x.n/max*100}%"></i></div></div>`).join('')||'<p class="muted">Sem dados ainda.</p>';
+  $('#sec-relatorios').innerHTML=`<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
+    <div class="card"><h2>👥 Escalas por membro</h2>${bars(byMember,maxM)}</div>
+    <div class="card"><h2>🎵 Músicas mais escaladas</h2>${bars(bySong,maxS)}</div></div>`;
+},
+ajustes(){
+  const ig=DB.integrations;
+  const card=(key,icon,title,desc)=>`<div class="card"><div class="row"><div><h3>${icon} ${title}</h3>
+    <p class="muted">${desc}</p></div>
+    <button class="${ig[key]?'btn-danger':'btn'}" onclick="toggleIntegration('${key}')">${ig[key]?'Desconectar':'Conectar'}</button></div>
+    ${ig[key]?'<span class="pill ok" style="margin-top:8px">Conectado (demonstração)</span>':''}</div>`;
+  $('#sec-ajustes').innerHTML=`
+   <div class="card" style="margin-bottom:14px"><h2>⛪ Ministério</h2>
+     <label>Nome do ministério / igreja</label><input id="setMinistry" value="${esc(DB.user.ministry)}">
+     <label>Seu nome</label><input id="setName" value="${esc(DB.user.name)}">
+     <button class="btn" style="margin-top:14px" onclick="saveSettings()">Salvar</button></div>
+   <h2>Integrações</h2><div class="list" style="margin-bottom:18px">
+     ${card('whatsapp','📱','Avisos no WhatsApp','Avisar escalados e receber confirmação de presença pelo WhatsApp.')}
+     ${card('googleCalendar','📅','Google Calendar','Sincronizar as escalas com a agenda do Google.')}
+     ${card('holyrics','🖥️','Holyrics','Enviar as músicas da escala para o Holyrics da projeção.')}
+   </div>
+   <h2>Planos</h2><div class="grid">
+     <div class="card"><h3>Gratuito</h3><p class="muted">Até 10 membros, escalas e repertório.</p><p style="font-size:26px;font-weight:900;margin-top:8px">R$ 0</p></div>
+     <div class="card" style="border:2px solid var(--brand)"><h3>Ministério ⭐</h3><p class="muted">Membros ilimitados, avisos no WhatsApp, relatórios e integrações.</p><p style="font-size:26px;font-weight:900;margin-top:8px">R$ 29,90<small class="muted">/mês</small></p></div>
+   </div>
+   <div class="card"><h3>Dados</h3><p class="muted" style="margin:6px 0 12px">Tudo fica salvo neste navegador. Exporte uma cópia de segurança ou apague para recomeçar.</p>
+     <div class="row" style="justify-content:flex-start">
+       <button class="btn-ghost" onclick="exportData()">⬇ Exportar dados (JSON)</button>
+       <button class="btn-danger" onclick="wipeData()">Apagar tudo</button></div></div>`;
+}
+};
+
+/* ---------- Escalas ---------- */
+function editSchedule(id){
+  const s=DB.schedules.find(x=>x.id===id)||{title:'',date:todayISO(),time:'19:00',place:'',memberIds:[],songIds:[],published:true,notes:''};
+  openSheet(`<h2>${id?'Editar':'Nova'} escala</h2>
+   <label>Título</label><input id="fTitle" value="${esc(s.title)}" placeholder="Ex.: Culto de Domingo — Noite">
+   <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+     <div><label>Data</label><input id="fDate" type="date" value="${s.date}"></div>
+     <div><label>Hora</label><input id="fTime" type="time" value="${s.time}"></div></div>
+   <label>Local</label><input id="fPlace" value="${esc(s.place)}" placeholder="Templo principal">
+   <label>Membros escalados</label><div class="checks">
+     ${DB.members.map(m=>`<label><input type="checkbox" class="fMember" value="${m.id}" ${s.memberIds.includes(m.id)?'checked':''}> ${esc(m.name)} <span class="muted">(${esc(m.role)})</span></label>`).join('')||'<span class="muted">Cadastre membros primeiro.</span>'}</div>
+   <label>Músicas</label><div class="checks">
+     ${DB.songs.map(x=>`<label><input type="checkbox" class="fSong" value="${x.id}" ${s.songIds.includes(x.id)?'checked':''}> ${esc(x.title)} <span class="muted">(${esc(x.key)})</span></label>`).join('')||'<span class="muted">Cadastre músicas primeiro.</span>'}</div>
+   <label>Observações</label><textarea id="fNotes" rows="2">${esc(s.notes||'')}</textarea>
+   <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;color:var(--ink)">
+     <input type="checkbox" id="fPub" style="width:auto" ${s.published?'checked':''}> Publicar e avisar a equipe</label>
+   <div class="row" style="margin-top:16px"><button class="btn-ghost" onclick="closeSheet()">Cancelar</button>
+   <button class="btn" onclick="saveSchedule('${id||''}')">Salvar escala</button></div>`);
+}
+function saveSchedule(id){
+  const data={title:$('#fTitle').value.trim()||'Escala sem título',date:$('#fDate').value,time:$('#fTime').value,
+    place:$('#fPlace').value.trim(),notes:$('#fNotes').value.trim(),published:$('#fPub').checked,
+    memberIds:$$('.fMember:checked').map(x=>x.value),songIds:$$('.fSong:checked').map(x=>x.value)};
+  if(id){Object.assign(DB.schedules.find(x=>x.id===id),data)}
+  else DB.schedules.push({id:uid(),confirmed:{},...data});
+  save();closeSheet();toast('Escala salva ✅');RENDER[page]();
+}
+function delSchedule(id){if(confirm('Excluir esta escala?')){DB.schedules=DB.schedules.filter(s=>s.id!==id);save();RENDER[page]();toast('Escala excluída')}}
+function confirmSheet(id){
+  const s=DB.schedules.find(x=>x.id===id);
+  openSheet(`<h2>Confirmar presença</h2><p class="muted">${esc(s.title)} — ${fmtDate(s.date)} às ${esc(s.time)}</p>
+   <div class="list" style="margin-top:14px">${s.memberIds.map(mid=>`<div class="row card" style="padding:12px">
+     <b>${esc(memberName(mid))}</b><div class="row">
+     <button class="${s.confirmed?.[mid]==='sim'?'btn-ok':'btn-ghost'}" onclick="setConfirm('${id}','${mid}','sim')">✓ Vou</button>
+     <button class="${s.confirmed?.[mid]==='nao'?'btn-danger':'btn-ghost'}" onclick="setConfirm('${id}','${mid}','nao')">✕ Não posso</button>
+     </div></div>`).join('')||'<p class="muted">Ninguém escalado.</p>'}</div>
+   <button class="btn" style="width:100%;margin-top:14px" onclick="closeSheet();RENDER[page]()">Pronto</button>`);
+}
+function setConfirm(id,mid,v){const s=DB.schedules.find(x=>x.id===id);s.confirmed=s.confirmed||{};s.confirmed[mid]=v;save();confirmSheet(id)}
+function shareSchedule(id){
+  const s=DB.schedules.find(x=>x.id===id);
+  const text=`🎶 *Escala — ${s.title}*\n📅 ${fmtDate(s.date)} às ${s.time}\n📍 ${s.place||''}\n\n👥 Equipe:\n${s.memberIds.map(m=>'• '+memberName(m)).join('\n')}\n\n🎵 Músicas:\n${s.songIds.map(x=>'• '+songTitle(x)).join('\n')}${s.notes?'\n\n📝 '+s.notes:''}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+}
+
+/* ---------- Repertório ---------- */
+function editSong(id){
+  const s=DB.songs.find(x=>x.id===id)||{title:'',artist:'',key:'G',bpm:72,folder:'Geral',lyrics:'',link:''};
+  openSheet(`<h2>${id?'Editar':'Nova'} música</h2>
+   <label>Título</label><input id="sTitle" value="${esc(s.title)}">
+   <label>Artista / Ministério</label><input id="sArtist" value="${esc(s.artist)}">
+   <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+     <div><label>Tom</label><select id="sKey">${TONS.map(t=>`<option ${t===s.key?'selected':''}>${t}</option>`).join('')}</select></div>
+     <div><label>BPM</label><input id="sBpm" type="number" value="${s.bpm||''}"></div></div>
+   <label>Pasta</label><input id="sFolder" value="${esc(s.folder)}" placeholder="Culto de domingo, Adoração…">
+   <label>Link (YouTube, Spotify, Cifra Club…)</label><input id="sLink" value="${esc(s.link)}" placeholder="https://…">
+   <label>Letra / Cifra</label><textarea id="sLyrics" rows="7" style="font-family:monospace">${esc(s.lyrics)}</textarea>
+   <div class="row" style="margin-top:16px"><button class="btn-ghost" onclick="closeSheet()">Cancelar</button>
+   <button class="btn" onclick="saveSong('${id||''}')">Salvar música</button></div>`);
+}
+function saveSong(id){
+  const data={title:$('#sTitle').value.trim()||'Sem título',artist:$('#sArtist').value.trim(),key:$('#sKey').value,
+    bpm:+$('#sBpm').value||null,folder:$('#sFolder').value.trim()||'Geral',link:$('#sLink').value.trim(),lyrics:$('#sLyrics').value};
+  if(id)Object.assign(DB.songs.find(x=>x.id===id),data);else DB.songs.push({id:uid(),...data});
+  save();closeSheet();toast('Música salva 🎵');RENDER.repertorio();
+}
+function delSong(id){if(confirm('Excluir esta música do repertório?')){DB.songs=DB.songs.filter(s=>s.id!==id);save();RENDER.repertorio()}}
+function viewSong(id){
+  const s=DB.songs.find(x=>x.id===id);
+  openSheet(`<h2>🎵 ${esc(s.title)}</h2><p class="muted">${esc(s.artist)} • Tom ${esc(s.key)} • ${s.bpm||'—'} BPM</p>
+   <div class="row" style="margin:14px 0;justify-content:flex-start">
+     <span class="muted" style="font-weight:800">Transpor tom:</span>
+     <button class="btn-ghost" onclick="transpose('${id}',-1)">− meio tom</button>
+     <button class="btn-ghost" onclick="transpose('${id}',1)">+ meio tom</button>
+     <button class="btn-ghost" onclick="startMetroAt(${s.bpm||72})">🥁 Metrônomo ${s.bpm||72} BPM</button></div>
+   <pre style="white-space:pre-wrap;font-family:monospace;background:#faf8ff;border:1px solid var(--line);border-radius:14px;padding:16px">${esc(s.lyrics||'Sem letra cadastrada.')}</pre>
+   <button class="btn" style="width:100%;margin-top:14px" onclick="closeSheet()">Fechar</button>`);
+}
+function transpose(id,steps){
+  const s=DB.songs.find(x=>x.id===id);
+  const notes=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+  const flat={'Db':'C#','Eb':'D#','Gb':'F#','Ab':'G#','Bb':'A#'};
+  s.lyrics=(s.lyrics||'').replace(/\[([A-G](?:#|b)?)(m|maj7|m7|7|sus4|add9)?\]/g,(all,root,suf='')=>{
+    const r=flat[root]||root;const i=notes.indexOf(r);if(i<0)return all;
+    return '['+notes[(i+steps+12)%12]+suf+']';
+  });
+  const km=s.key.match(/^([A-G]#?)(m?)$/);
+  if(km)s.key=notes[(notes.indexOf(km[1])+steps+12)%12]+km[2];
+  save();viewSong(id);toast('Tom agora: '+s.key);
+}
+
+/* ---------- Membros / Indisponibilidades ---------- */
+function editMember(id){
+  const m=DB.members.find(x=>x.id===id)||{name:'',role:FUNCOES[1],phone:'',email:''};
+  openSheet(`<h2>${id?'Editar':'Novo'} membro</h2>
+   <label>Nome</label><input id="mName" value="${esc(m.name)}">
+   <label>Função / Instrumento</label><select id="mRole">${FUNCOES.map(f=>`<option ${f===m.role?'selected':''}>${f}</option>`).join('')}</select>
+   <label>WhatsApp (com DDD)</label><input id="mPhone" value="${esc(m.phone)}" placeholder="21999998888">
+   <label>E-mail</label><input id="mEmail" type="email" value="${esc(m.email)}">
+   <div class="row" style="margin-top:16px"><button class="btn-ghost" onclick="closeSheet()">Cancelar</button>
+   <button class="btn" onclick="saveMember('${id||''}')">Salvar membro</button></div>`);
+}
+function saveMember(id){
+  const data={name:$('#mName').value.trim()||'Sem nome',role:$('#mRole').value,phone:$('#mPhone').value.trim(),email:$('#mEmail').value.trim()};
+  if(id)Object.assign(DB.members.find(x=>x.id===id),data);else DB.members.push({id:uid(),...data});
+  save();closeSheet();toast('Membro salvo 👥');RENDER.membros();
+}
+function delMember(id){if(confirm('Excluir este membro?')){DB.members=DB.members.filter(m=>m.id!==id);save();RENDER.membros()}}
+function editUnavail(){
+  openSheet(`<h2>Registrar indisponibilidade</h2>
+   <label>Membro</label><select id="uMember">${DB.members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('')}</select>
+   <div class="grid" style="grid-template-columns:1fr 1fr;margin:0">
+     <div><label>De</label><input id="uFrom" type="date" value="${todayISO()}"></div>
+     <div><label>Até</label><input id="uTo" type="date" value="${todayISO()}"></div></div>
+   <label>Motivo (opcional)</label><input id="uReason" placeholder="Viagem, trabalho, saúde…">
+   <div class="row" style="margin-top:16px"><button class="btn-ghost" onclick="closeSheet()">Cancelar</button>
+   <button class="btn" onclick="saveUnavail()">Salvar</button></div>`);
+}
+function saveUnavail(){
+  DB.unavail.push({id:uid(),memberId:$('#uMember').value,from:$('#uFrom').value,to:$('#uTo').value,reason:$('#uReason').value.trim()});
+  save();closeSheet();toast('Indisponibilidade registrada');RENDER.indisponibilidades();
+}
+function delUnavail(id){DB.unavail=DB.unavail.filter(u=>u.id!==id);save();RENDER.indisponibilidades()}
+
+/* ---------- Mensagens / Ajustes ---------- */
+function sendMsg(){
+  const t=$('#chatInput').value.trim();if(!t)return;
+  DB.messages.push({id:uid(),from:DB.user.name,text:t,me:true,at:Date.now()});save();RENDER.mensagens();
+}
+function saveSettings(){
+  DB.user.ministry=$('#setMinistry').value.trim();DB.user.name=$('#setName').value.trim();save();
+  $('#sideMinistry').textContent=DB.user.ministry;toast('Ajustes salvos ⚙️');
+}
+function toggleIntegration(k){DB.integrations[k]=!DB.integrations[k];save();RENDER.ajustes();
+  toast(DB.integrations[k]?'Integração conectada (demonstração)':'Integração desconectada')}
+function exportData(){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}));
+  a.download='adoraweb-dados.json';a.click();
+}
+function wipeData(){if(confirm('Apagar todos os dados e recomeçar?')){localStorage.removeItem('adoraweb');location.reload()}}
+
+/* ---------- Ferramentas: metrônomo + piano ---------- */
+let audioCtx=null,metroTimer=null,beatCount=0,taps=[];
+function ctx(){if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)();return audioCtx}
+function click(accent){
+  const c=ctx(),o=c.createOscillator(),g=c.createGain();
+  o.frequency.value=accent?1568:1046;o.connect(g);g.connect(c.destination);
+  g.gain.setValueAtTime(.35,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.07);
+  o.start();o.stop(c.currentTime+.08);
+  const dot=$('#metroDot');if(dot){dot.classList.add('beat');dot.textContent=beatCount+1;setTimeout(()=>dot.classList.remove('beat'),90)}
+}
+function toggleMetro(){
+  if(metroTimer){clearInterval(metroTimer);metroTimer=null;$('#metroBtn').textContent='▶ Iniciar';return}
+  const bpm=+$('#bpm').value,beats=+$('#beats').value;beatCount=0;
+  const tick=()=>{click(beatCount%beats===0);beatCount=(beatCount+1)%beats};
+  tick();metroTimer=setInterval(tick,60000/bpm);$('#metroBtn').textContent='⏸ Parar';
+}
+function startMetroAt(bpm){closeSheet();go('ferramentas');setTimeout(()=>{$('#bpm').value=bpm;$('#bpmVal').textContent=bpm;if(!metroTimer)toggleMetro()},60)}
+function tapTempo(){
+  const now=performance.now();taps=taps.filter(t=>now-t<2500);taps.push(now);
+  if(taps.length>1){const bpm=Math.round(60000/((taps[taps.length-1]-taps[0])/(taps.length-1)));
+    $('#bpm').value=Math.min(220,Math.max(40,bpm));$('#bpmVal').textContent=$('#bpm').value}
+}
+function buildPiano(){
+  const notes=[['C',261.63],['C#',277.18,1],['D',293.66],['D#',311.13,1],['E',329.63],['F',349.23],
+    ['F#',369.99,1],['G',392],['G#',415.3,1],['A',440],['A#',466.16,1],['B',493.88],['C5',523.25]];
+  $('#piano').innerHTML=notes.map(([n,f,b])=>`<button class="key ${b?'black':''}" onclick="playNote(${f})">${n}</button>`).join('');
+}
+/* ---------- Entrada de membros (convite + aprovação) ---------- */
+function loginTab(which){
+  $('#leaderForm').style.display=which==='leader'?'block':'none';
+  $('#memberForm').style.display=which==='member'?'block':'none';
+  $('#tabLeader').className=which==='leader'?'btn':'btn-ghost';
+  $('#tabMember').className=which==='member'?'btn':'btn-ghost';
+  if(which==='member'&&!$('#memberRole').options.length)
+    $('#memberRole').innerHTML=FUNCOES.map(f=>`<option>${f}</option>`).join('');
+}
+function requestEntry(){
+  load();
+  const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
+  if(!name){alert('Digite seu nome.');return}
+  if(code!==DB.ministryCode){alert('Código não encontrado. Confira o código com o líder do ministério.');return}
+  DB.requests.push({id:uid(),name,phone:$('#memberPhone').value.trim(),role:$('#memberRole').value,status:'pendente',at:Date.now()});
+  save();
+  $('#memberWait').innerHTML=`<div class="card" style="margin-top:14px;background:#f0fdf4">
+    <b>✅ Solicitação enviada!</b><p class="muted" style="margin-top:4px">O líder de <b>${esc(DB.user.ministry)}</b> precisa aprovar sua entrada em <b>Membros → Solicitações de entrada</b>. Assim que ele aprovar, você passa a ver as escalas, o repertório e as mensagens da equipe.</p>
+    <button class="btn-ghost" style="margin-top:10px" onclick="loginTab('leader')">Entrar como líder para aprovar (demonstração)</button></div>`;
+}
+function copyCode(){navigator.clipboard?.writeText(DB.ministryCode);toast('Código copiado: '+DB.ministryCode)}
+function shareInvite(){
+  const text=`🎶 Olá! Te convido para o nosso ministério de louvor no AdoraWeb.\n\n1) Abra o app\n2) Toque em “Sou membro”\n3) Digite o código do ministério: *${DB.ministryCode}*\n4) Envie a solicitação — eu aprovo e você entra na equipe. 🙏`;
+  window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank');
+}
+function newCode(){if(confirm('Gerar um código novo? O código antigo deixa de funcionar.')){
+  DB.ministryCode='LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase();save();RENDER.membros();toast('Novo código: '+DB.ministryCode)}}
+function approveRequest(id){
+  const r=DB.requests.find(x=>x.id===id);if(!r)return;
+  r.status='aprovado';
+  DB.members.push({id:uid(),name:r.name,role:r.role,phone:r.phone,email:''});
+  save();toast(r.name+' entrou na equipe 🎉');RENDER.membros();
+}
+function rejectRequest(id){const r=DB.requests.find(x=>x.id===id);if(r)r.status='recusado';save();RENDER.membros()}
+function playNote(freq){
+  const c=ctx(),o=c.createOscillator(),g=c.createGain();
+  o.type='triangle';o.frequency.value=freq;o.connect(g);g.connect(c.destination);
+  g.gain.setValueAtTime(.4,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+1.4);
+  o.start();o.stop(c.currentTime+1.45);
+}
+</script>
+</body>
+</html>
