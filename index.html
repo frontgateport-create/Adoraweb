@@ -97,7 +97,7 @@ main{margin-left:238px;padding:26px;max-width:1180px}
       <button class="btn" style="width:100%;margin-top:20px;padding:14px" onclick="requestEntry()">Solicitar entrada no ministério</button>
       <div id="memberWait"></div>
     </div>
-    <p class="muted" style="margin-top:12px;text-align:center">Demonstração local: os dados ficam salvos neste aparelho (localStorage).</p>
+    <p class="muted" style="margin-top:12px;text-align:center">Online: dados sincronizados em tempo real.</p>
   </div>
 </div>
 
@@ -584,6 +584,121 @@ function playNote(freq){
   g.gain.setValueAtTime(.4,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+1.4);
   o.start();o.stop(c.currentTime+1.45);
 }
+</script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+/* ===== SINCRONIZAÇÃO EM TEMPO REAL ===== */
+// COLE AQUI a configuração do seu projeto Firebase:
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyDSiDD5zVMwShtEH89ImI0ub7mg9CXT4bo",
+  authDomain: "adoraweb-b7a50.firebaseapp.com",
+  databaseURL: "https://adoraweb-b7a50-default-rtdb.firebaseio.com",
+  projectId: "adoraweb-b7a50",
+  appId: "1:266965862424:web:eb1dd56d336ea03dbd1b6d"
+};
+
+(function(){
+  if(!window.firebase || FIREBASE_CONFIG.apiKey==='COLE_AQUI'){console.warn('Firebase não configurado: modo local');return}
+  firebase.initializeApp(FIREBASE_CONFIG);
+  const SES='adoraweb_sessao', LISTS=['members','songs','schedules','unavail','messages','requests'];
+  let ref=null, last={}, me=null;
+  const session=()=>{try{return JSON.parse(localStorage.getItem(SES))}catch(e){return null}};
+  const local=()=>localStorage.setItem('adoraweb',JSON.stringify(DB));
+  const refOf=code=>firebase.database().ref('ministerios/'+code);
+  const fail=e=>toast('Erro de sincronização: '+e.message);
+
+  function toCloud(d){
+    const o={ministry:d.user.ministry,ministryCode:d.ministryCode,integrations:d.integrations};
+    LISTS.forEach(k=>{o[k]={};(d[k]||[]).forEach(x=>{const c={...x};delete c.me;o[k][x.id]=c})});
+    return JSON.parse(JSON.stringify(o));
+  }
+  function fromCloud(v){
+    const d={user:{...DB.user,name:me.name,ministry:v.ministry||''},ministryCode:v.ministryCode,integrations:v.integrations||{}};
+    LISTS.forEach(k=>d[k]=Object.keys(v[k]||{}).sort().map(id=>v[k][id]));
+    d.schedules.forEach(s=>{s.memberIds=s.memberIds||[];s.songIds=s.songIds||[];s.confirmed=s.confirmed||{}});
+    d.messages.forEach(m=>m.me=m.from===me.name);
+    return d;
+  }
+  // envia somente o que mudou, para um celular não apagar o que o outro fez
+  function diff(a,b,path,out){
+    const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+    if(obj(a)&&obj(b)) new Set([...Object.keys(a),...Object.keys(b)]).forEach(k=>diff(a[k],b[k],path?path+'/'+k:k,out));
+    else if(JSON.stringify(a)!==JSON.stringify(b)) out[path]=b===undefined?null:b;
+    return out;
+  }
+  save=function(){
+    local();
+    if(!ref)return;
+    const now=toCloud(DB), changes=diff(last,now,'',{});
+    last=now;
+    if(Object.keys(changes).length)ref.update(changes).catch(fail);
+  };
+
+  function show(){
+    $('#login').style.display='none';$('#app').style.display='block';
+    document.body.classList.toggle('membro',me.role==='membro');
+    $('#sideMinistry').textContent=DB.user.ministry;
+    $('#sideUser').innerHTML=esc(me.name)+(me.role==='lider'?' — Administrador<br>Código: '+esc(DB.ministryCode):' — Membro');
+  }
+  function connect(){
+    ref=refOf(me.code);
+    let first=true;
+    ref.on('value',snap=>{
+      const v=snap.val();if(!v)return;
+      DB=fromCloud(v);last=toCloud(DB);local();
+      if(first){first=false;show();go('inicio');return}
+      $('#sideMinistry').textContent=DB.user.ministry;
+      if(!$('#modal').classList.contains('on')&&!['ferramentas','ajustes'].includes(page)){
+        const typed=$('#chatInput')?.value;
+        RENDER[page]();
+        if(typed)$('#chatInput').value=typed;
+      }
+    },fail);
+  }
+  function waitApproval(){
+    loginTab('member');
+    $('#memberWait').innerHTML='<p class="muted" style="margin-top:14px">⏳ Aguardando o líder aprovar sua entrada. Esta tela abre sozinha.</p>';
+    const st=refOf(me.code).child('requests/'+me.reqId+'/status');
+    st.on('value',s=>{
+      if(s.val()==='aprovado'){st.off();connect()}
+      if(s.val()==='recusado'){st.off();localStorage.removeItem(SES);$('#memberWait').textContent='Solicitação recusada. Fale com o líder.'}
+    },fail);
+  }
+
+  enter=async function(){
+    load();
+    const name=$('#loginName').value.trim()||'Líder';
+    DB.user={name,email:$('#loginEmail').value.trim(),ministry:$('#loginMinistry').value.trim()||'Ministério de Louvor'};
+    if(DB.ministryCode.length<14)DB.ministryCode='LOUVE-'+[...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
+    me={role:'lider',code:DB.ministryCode,name};
+    try{
+      const snap=await refOf(me.code).get();
+      if(!snap.exists())await refOf(me.code).set(toCloud(DB));
+      localStorage.setItem(SES,JSON.stringify(me));local();connect();
+    }catch(e){fail(e)}
+  };
+  requestEntry=async function(){
+    load();
+    const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
+    if(!name||!/^LOUVE-[A-Z0-9]+$/.test(code))return alert('Preencha seu nome e o código do ministério.');
+    try{
+      if(!(await refOf(code).child('ministryCode').get()).exists())return alert('Código não encontrado.');
+      const id=uid();
+      await refOf(code).child('requests/'+id).set({id,name,phone:$('#memberPhone').value.trim(),role:$('#memberRole').value,status:'pendente',at:Date.now()});
+      me={role:'membro',code,name,reqId:id};
+      localStorage.setItem(SES,JSON.stringify(me));waitApproval();
+    }catch(e){fail(e)}
+  };
+  logout=function(){if(me?.role==='lider')localStorage.removeItem(SES);location.reload()};
+  newCode=function(){toast('O código é fixo no modo online')};
+  wipeData=function(){if(confirm('Sair e limpar este aparelho?')){localStorage.removeItem('adoraweb');localStorage.removeItem(SES);location.reload()}};
+
+  document.head.insertAdjacentHTML('beforeend','<style>'+['editSchedule','delSchedule','editSong','delSong','editMember','delMember','approveRequest','rejectRequest','newCode','saveSettings'].map(f=>'body.membro [onclick^="'+f+'"]').join(',')+'{display:none!important}</style>');
+
+  me=session();
+  if(me){load();me.role==='lider'?connect():waitApproval()}
+})();
 </script>
 </body>
 </html>
