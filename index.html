@@ -646,7 +646,13 @@ const FIREBASE_CONFIG = {
     $('#sideMinistry').textContent=DB.user.ministry;
     $('#sideUser').innerHTML=esc(me.name)+(me.role==='lider'?' — Administrador<br>Código: '+esc(DB.ministryCode):' — Membro');
   }
-  function connect(){
+  // toda igreja nova ganha 30 dias; depois só o desenvolvedor renova
+  async function garante(code){
+    const v=firebase.database().ref('validade/'+code);
+    if(!(await v.get()).exists())await v.set(Date.now()+30*864e5);
+  }
+  async function connect(){
+    if(me.role==='lider')await garante(me.code).catch(fail);
     ref=refOf(me.code);
     let first=true;
     ref.on('value',snap=>{
@@ -678,6 +684,8 @@ const FIREBASE_CONFIG = {
     if(!DB.ministryCode.startsWith('ADORA-')||DB.ministryCode.length<14)DB.ministryCode='ADORA-'+[...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
     me={role:'lider',code:DB.ministryCode,name};
     try{
+      await garante(me.code);
+      localStorage.setItem(SES,JSON.stringify(me));
       const snap=await refOf(me.code).get();
       if(!snap.exists())await refOf(me.code).set(toCloud(DB));
       localStorage.setItem(SES,JSON.stringify(me));local();connect();
@@ -769,30 +777,39 @@ body.devtext #login,body.devtext #app{cursor:text}
     bar.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   }
   function askLogin(){
-    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off"><input id="dP" type="password" placeholder="Senha"><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
+    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="dP" type="password" placeholder="Senha" autocapitalize="off"><label style="display:block;margin:4px 0 10px"><input id="dS" type="checkbox" style="width:auto"> Mostrar senha</label><div id="dErr" style="color:#ffb4b4;margin-bottom:8px">Versão 3</div><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
     q('#dNo').onclick=close;
+    q('#dS').onchange=()=>q('#dP').type=q('#dS').checked?'text':'password';
     q('#dOk').onclick=async()=>{
+      q('#dErr').textContent='Entrando...';
       try{
-        await firebase.auth().signInWithEmailAndPassword(q('#dU').value.trim().toLowerCase()+'@adoraweb.app',q('#dP').value);
+        await firebase.auth().signInWithEmailAndPassword((u=>u.includes('@')?u:u+'@adoraweb.app')(q('#dU').value.replace(/\s/g,'').toLowerCase()),q('#dP').value);
         close();setMode('usar');
-      }catch(e){toast('Não entrou: '+(e.code||e.message))}
+      }catch(e){
+        const c=e.code||e.message;
+        q('#dErr').textContent=/credential|password|user-not-found/.test(c)?'Login ou senha não conferem com o Firebase.':/network/.test(c)?'Sem conexão com a internet.':/too-many/.test(c)?'Muitas tentativas. Espere alguns minutos.':'Erro: '+c;
+      }
     };
   }
   async function churches(){
     try{
-      const db=firebase.database();
-      const all=(await db.ref('ministerios').get()).val()||{}, off=(await db.ref('bloqueados').get()).val()||{};
-      const codes=[...new Set([...Object.keys(all),...Object.keys(off)])].filter(c=>c!=='_site_ui');
-      panel('<b>Igrejas ('+codes.length+')</b><div style="max-height:50vh;overflow:auto">'+codes.map(c=>
-        '<div style="margin:10px 0"><b>'+esc(all[c]?.ministry||'(excluída)')+'</b><br>'+esc(c)+' • '+Object.keys(all[c]?.members||{}).length+' membros'+(off[c]?' • 🔒 BLOQUEADA':'')+
-        '<br><button data-dev data-c="'+esc(c)+'" data-a="'+(off[c]?'on':'off')+'">'+(off[c]?'🔓 Liberar':'🔒 Bloquear')+'</button> '+
-        (all[c]?'<button data-dev data-c="'+esc(c)+'" data-a="del">🗑 Excluir</button>':'')+'</div>').join('')+'</div><button data-dev id="dNo">Fechar</button>');
+      const db=firebase.database(), read=async p=>(await db.ref(p).get()).val()||{};
+      const all=await read('ministerios'), off=await read('bloqueados'), val=await read('validade');
+      const codes=[...new Set([...Object.keys(all),...Object.keys(off)])].filter(c=>c!=='_site_ui')
+        .sort((a,b)=>(val[a]||0)-(val[b]||0));
+      panel('<b>Igrejas ('+codes.length+')</b><div style="max-height:50vh;overflow:auto">'+codes.map(c=>{
+        const dias=val[c]?Math.ceil((val[c]-Date.now())/864e5):null;
+        const st=off[c]?'🔒 BLOQUEADA':dias===null?'⏳ sem data ainda':dias<=0?'🔒 VENCIDA':'✅ até '+new Date(val[c]).toLocaleDateString('pt-BR')+' ('+dias+' dias)';
+        const bt=(a,t)=>'<button data-dev data-c="'+esc(c)+'" data-a="'+a+'" style="margin:3px">'+t+'</button>';
+        return '<div style="margin:12px 0"><b>'+esc(all[c]?.ministry||'(excluída)')+'</b><br>'+esc(c)+'<br>'+st+'<br>'+(all[c]?bt('pago','💰 Pagou +30 dias')+bt('nao','⛔ Não pagou')+bt('del','🗑 Excluir'):'')+'</div>';
+      }).join('')+'</div><button data-dev id="dNo">Fechar</button>');
       q('#dNo').onclick=close;
       box.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
         const c=b.dataset.c, act=b.dataset.a;
-        if(act==='del'&&!b.armed){b.armed=1;b.textContent='Toque de novo para APAGAR TUDO';return}
+        if((act==='del'||act==='pago')&&!b.armed){b.armed=1;b.textContent=act==='del'?'Toque de novo para APAGAR TUDO':'Toque de novo para confirmar';return}
+        b.disabled=true;
         try{
-          if(act==='on')await db.ref('bloqueados/'+c).remove();
+          if(act==='pago'){await db.ref('validade/'+c).set(Math.max(Date.now(),val[c]||0)+30*864e5);await db.ref('bloqueados/'+c).remove()}
           else await db.ref('bloqueados/'+c).set(true);
           if(act==='del')await db.ref('ministerios/'+c).remove();
           churches();
@@ -837,18 +854,21 @@ body.devtext #login,body.devtext #app{cursor:text}
   q('#devChurch').onclick=churches;
   q('#devHot').onclick=askLogin;
 
-  let watching=null;
+  let watching=null, bloq=false, ate=null, skew=0;
+  if(online)firebase.database().ref('.info/serverTimeOffset').on('value',s=>skew=s.val()||0);
   function checkBlock(){
     let c=null;try{c=JSON.parse(localStorage.getItem('adoraweb_sessao'))?.code}catch(e){}
-    if(!online||!c||c===watching)return;
-    watching=c;
-    firebase.database().ref('bloqueados/'+c).on('value',s=>{
-      if(s.val()===true){
-        if(q('#blocked'))return;
-        document.body.insertAdjacentHTML('beforeend','<div id="blocked" style="position:fixed;inset:0;z-index:500;background:#211a3d;color:#fff;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:30px"><h2>🔒 Acesso suspenso</h2><p>Entre em contato com o responsável pelo AdoraWeb para regularizar.</p><button data-dev id="blockDev" style="background:none;border:0;color:#8b83ad">Desenvolvedor</button></div>');
-        q('#blockDev').onclick=askLogin;
-      }else if(q('#blocked'))location.reload();
-    });
+    if(!online||!c)return;
+    if(c!==watching){
+      watching=c;
+      firebase.database().ref('bloqueados/'+c).on('value',s=>{bloq=s.val()===true;checkBlock()});
+      firebase.database().ref('validade/'+c).on('value',s=>{ate=s.val();checkBlock()});
+    }
+    const off=bloq||(!!ate&&Date.now()+skew>ate), tela=q('#blocked');
+    if(off&&!tela){
+      document.body.insertAdjacentHTML('beforeend','<div id="blocked" style="position:fixed;inset:0;z-index:500;background:#211a3d;color:#fff;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:30px"><h2>🔒 Bloqueado por falta de pagamento</h2><p>Entre em contato com o responsável pelo AdoraWeb para regularizar.</p><p>'+esc(c)+'</p><button data-dev id="blockDev" style="background:none;border:0;color:#8b83ad">Desenvolvedor</button></div>');
+      q('#blockDev').onclick=askLogin;
+    }else if(!off&&tela)location.reload();
   }
   setInterval(checkBlock,1500);checkBlock();
   apply();
