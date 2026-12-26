@@ -609,7 +609,7 @@ const FIREBASE_CONFIG = {
   const SES='adoraweb_sessao', LISTS=['members','songs','schedules','unavail','messages','requests'];
   let ref=null, last={}, me=null;
   const session=()=>{try{return JSON.parse(localStorage.getItem(SES))}catch(e){return null}};
-  const local=()=>localStorage.setItem('adoraweb',JSON.stringify(DB));
+  const local=()=>me?.dev||localStorage.setItem('adoraweb',JSON.stringify(DB)); // visita do desenvolvedor não grava no aparelho
   const refOf=code=>firebase.database().ref('ministerios/'+code);
   const fail=e=>toast('Erro de sincronização: '+e.message);
 
@@ -646,14 +646,23 @@ const FIREBASE_CONFIG = {
     $('#sideMinistry').textContent=DB.user.ministry;
     $('#sideUser').innerHTML=esc(me.name)+(me.role==='lider'?' — Administrador<br>Código: '+esc(DB.ministryCode):' — Membro');
   }
-  // toda igreja nova ganha 30 dias; depois só o desenvolvedor renova
-  async function garante(code){
-    const v=firebase.database().ref('validade/'+code);
-    if(!(await v.get()).exists())await v.set(Date.now()+30*864e5);
+  function esperaLider(){
+    if(!$('#espera')){
+      document.body.insertAdjacentHTML('beforeend','<div id="espera" style="position:fixed;inset:0;z-index:400;background:#211a3d;color:#fff;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;text-align:center;padding:30px"><h2>⏳ Aguardando aprovação</h2><p>Cadastro enviado. Faça o pagamento e avise o responsável pelo AdoraWeb. O acesso abre sozinho após a confirmação.</p><p><b>'+esc(me.code)+'</b></p><button data-dev id="espDev" style="background:none;border:0;color:#8b83ad">Desenvolvedor</button></div>');
+      $('#espDev').onclick=()=>$('#devHot').click();
+    }
+    const v=firebase.database().ref('validade/'+me.code);
+    v.on('value',x=>{if(x.val()&&!window.devView){v.off();location.reload()}},fail);
   }
   async function connect(){
-    if(me.role==='lider')await garante(me.code).catch(fail);
+    ref?.off();
     ref=refOf(me.code);
+    if(!me.dev){
+      try{
+        if(!(await firebase.database().ref('validade/'+me.code).get()).exists())return esperaLider();
+        if(me.role==='lider'&&!(await ref.get()).exists())await ref.set(toCloud(DB));
+      }catch(e){fail(e)}
+    }
     let first=true;
     ref.on('value',snap=>{
       const v=snap.val();if(!v)return;
@@ -684,19 +693,24 @@ const FIREBASE_CONFIG = {
     if(!DB.ministryCode.startsWith('ADORA-')||DB.ministryCode.length<14)DB.ministryCode='ADORA-'+[...crypto.getRandomValues(new Uint8Array(8))].map(n=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[n%32]).join('');
     me={role:'lider',code:DB.ministryCode,name};
     try{
-      await garante(me.code);
-      localStorage.setItem(SES,JSON.stringify(me));
-      const snap=await refOf(me.code).get();
-      if(!snap.exists())await refOf(me.code).set(toCloud(DB));
-      localStorage.setItem(SES,JSON.stringify(me));local();connect();
+      local();
+      if(!(await firebase.database().ref('validade/'+me.code).get()).exists())
+        await firebase.database().ref('pedidos/'+me.code).set({igreja:DB.user.ministry,nome:name,email:DB.user.email,at:Date.now()});
+      localStorage.setItem(SES,JSON.stringify(me));connect();
     }catch(e){fail(e)}
+  };
+  window.abrirIgreja=code=>{
+    window.devView=true;
+    $('#espera')?.remove();$('#blocked')?.remove();
+    me={role:'lider',code,name:'Desenvolvedor',dev:true};
+    connect();
   };
   requestEntry=async function(){
     load();
     const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
     if(!name||!/^ADORA-[A-Z0-9]+$/.test(code))return alert('Preencha seu nome e o código do ministério.');
     try{
-      if(!(await refOf(code).child('ministryCode').get()).exists())return alert('Código não encontrado.');
+      if(!(await refOf(code).child('ministryCode').get().catch(()=>null))?.exists())return alert('Código não encontrado ou igreja ainda não liberada.');
       const id=uid();
       await refOf(code).child('requests/'+id).set({id,name,phone:$('#memberPhone').value.trim(),role:$('#memberRole').value,status:'pendente',at:Date.now()});
       me={role:'membro',code,name,reqId:id};
@@ -777,14 +791,14 @@ body.devtext #login,body.devtext #app{cursor:text}
     bar.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   }
   function askLogin(){
-    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="dP" type="password" placeholder="Senha" autocapitalize="off"><label style="display:block;margin:4px 0 10px"><input id="dS" type="checkbox" style="width:auto"> Mostrar senha</label><div id="dErr" style="color:#ffb4b4;margin-bottom:8px">Versão 3</div><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
+    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="dP" type="password" placeholder="Senha" autocapitalize="off"><label style="display:block;margin:4px 0 10px"><input id="dS" type="checkbox" style="width:auto"> Mostrar senha</label><div id="dErr" style="color:#ffb4b4;margin-bottom:8px">Versão 4</div><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
     q('#dNo').onclick=close;
     q('#dS').onchange=()=>q('#dP').type=q('#dS').checked?'text':'password';
     q('#dOk').onclick=async()=>{
       q('#dErr').textContent='Entrando...';
       try{
         await firebase.auth().signInWithEmailAndPassword((u=>u.includes('@')?u:u+'@adoraweb.app')(q('#dU').value.replace(/\s/g,'').toLowerCase()),q('#dP').value);
-        close();setMode('usar');
+        close();setMode('usar');churches();
       }catch(e){
         const c=e.code||e.message;
         q('#dErr').textContent=/credential|password|user-not-found/.test(c)?'Login ou senha não conferem com o Firebase.':/network/.test(c)?'Sem conexão com a internet.':/too-many/.test(c)?'Muitas tentativas. Espere alguns minutos.':'Erro: '+c;
@@ -794,24 +808,29 @@ body.devtext #login,body.devtext #app{cursor:text}
   async function churches(){
     try{
       const db=firebase.database(), read=async p=>(await db.ref(p).get()).val()||{};
-      const all=await read('ministerios'), off=await read('bloqueados'), val=await read('validade');
-      const codes=[...new Set([...Object.keys(all),...Object.keys(off)])].filter(c=>c!=='_site_ui')
-        .sort((a,b)=>(val[a]||0)-(val[b]||0));
-      panel('<b>Igrejas ('+codes.length+')</b><div style="max-height:50vh;overflow:auto">'+codes.map(c=>{
-        const dias=val[c]?Math.ceil((val[c]-Date.now())/864e5):null;
-        const st=off[c]?'🔒 BLOQUEADA':dias===null?'⏳ sem data ainda':dias<=0?'🔒 VENCIDA':'✅ até '+new Date(val[c]).toLocaleDateString('pt-BR')+' ('+dias+' dias)';
-        const bt=(a,t)=>'<button data-dev data-c="'+esc(c)+'" data-a="'+a+'" style="margin:3px">'+t+'</button>';
-        return '<div style="margin:12px 0"><b>'+esc(all[c]?.ministry||'(excluída)')+'</b><br>'+esc(c)+'<br>'+st+'<br>'+(all[c]?bt('pago','💰 Pagou +30 dias')+bt('nao','⛔ Não pagou')+bt('del','🗑 Excluir'):'')+'</div>';
-      }).join('')+'</div><button data-dev id="dNo">Fechar</button>');
+      const all=await read('ministerios'), off=await read('bloqueados'), val=await read('validade'), ped=await read('pedidos');
+      delete all._site_ui;
+      const bt=(c,a,t)=>'<button data-dev data-c="'+esc(c)+'" data-a="'+a+'" style="margin:3px">'+t+'</button>';
+      const novos=Object.keys(ped).filter(c=>!val[c]);
+      const codes=[...new Set([...Object.keys(all),...Object.keys(val),...Object.keys(off)])].filter(c=>c!=='_site_ui'&&!novos.includes(c)).sort((a,b)=>(val[a]||0)-(val[b]||0));
+      panel('<div style="max-height:60vh;overflow:auto"><b>⏳ Aguardando aprovação ('+novos.length+')</b>'+novos.map(c=>
+        '<div style="margin:10px 0"><b>'+esc(ped[c].igreja)+'</b><br>'+esc(ped[c].nome)+' • '+esc(ped[c].email||'sem e-mail')+'<br>'+esc(c)+'<br>'+bt(c,'pago','✅ Pagou: liberar')+bt(c,'recusa','✖ Recusar')+'</div>').join('')+
+        '<hr><b>⛪ Igrejas ('+codes.length+')</b>'+codes.map(c=>{
+          const dias=val[c]?Math.ceil((val[c]-Date.now())/864e5):null;
+          const st=off[c]?'🔒 BLOQUEADA':dias===null?'sem liberação':dias<=0?'🔒 VENCIDA':'✅ até '+new Date(val[c]).toLocaleDateString('pt-BR')+' ('+dias+' dias)';
+          return '<div style="margin:10px 0"><b>'+esc(all[c]?.ministry||ped[c]?.igreja||'(sem dados)')+'</b><br>'+esc(c)+'<br>'+st+'<br>'+(all[c]?bt(c,'abrir','👁 Abrir'):'')+bt(c,'pago','💰 Pagou +30 dias')+bt(c,'nao','⛔ Não pagou')+(all[c]?bt(c,'del','🗑 Excluir'):'')+'</div>';
+        }).join('')+'</div><button data-dev id="dNo">Fechar</button>');
       q('#dNo').onclick=close;
       box.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{
         const c=b.dataset.c, act=b.dataset.a;
-        if((act==='del'||act==='pago')&&!b.armed){b.armed=1;b.textContent=act==='del'?'Toque de novo para APAGAR TUDO':'Toque de novo para confirmar';return}
+        if(act==='abrir'){window.abrirIgreja(c);close();return}
+        if(act!=='nao'&&!b.armed){b.armed=1;b.textContent='Toque de novo para confirmar';return}
         b.disabled=true;
         try{
-          if(act==='pago'){await db.ref('validade/'+c).set(Math.max(Date.now(),val[c]||0)+30*864e5);await db.ref('bloqueados/'+c).remove()}
+          if(act==='pago'){await db.ref('validade/'+c).set(Math.max(Date.now(),val[c]||0)+30*864e5);await db.ref('bloqueados/'+c).remove();await db.ref('pedidos/'+c).remove()}
           else await db.ref('bloqueados/'+c).set(true);
           if(act==='del')await db.ref('ministerios/'+c).remove();
+          if(act==='del'||act==='recusa')await db.ref('pedidos/'+c).remove();
           churches();
         }catch(e){toast('Falhou: '+e.message)}
       });
@@ -850,13 +869,14 @@ body.devtext #login,body.devtext #app{cursor:text}
   q('#devUndo').onclick=()=>{if(hist.length){ui=JSON.parse(hist.pop());persist();if(!Object.keys(ui.o).length)toast('Reabra o app para ver a ordem original')}};
   let armed=0;
   q('#devReset').onclick=()=>{if(Date.now()-armed<4000){ui={t:{},o:{}};persist();setTimeout(()=>location.reload(),800)}else{armed=Date.now();toast('Toque de novo para restaurar tudo')}};
-  q('#devExit').onclick=()=>{setMode(null);firebase.auth().signOut()};
+  q('#devExit').onclick=async()=>{setMode(null);await firebase.auth().signOut();if(window.devView)location.reload()};
   q('#devChurch').onclick=churches;
   q('#devHot').onclick=askLogin;
 
   let watching=null, bloq=false, ate=null, skew=0;
   if(online)firebase.database().ref('.info/serverTimeOffset').on('value',s=>skew=s.val()||0);
   function checkBlock(){
+    if(window.devView)return;
     let c=null;try{c=JSON.parse(localStorage.getItem('adoraweb_sessao'))?.code}catch(e){}
     if(!online||!c)return;
     if(c!==watching){
