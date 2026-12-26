@@ -701,6 +701,7 @@ const FIREBASE_CONFIG = {
   };
   window.abrirIgreja=code=>{
     window.devView=true;
+    if(!DB||!DB.user)DB={user:{}};
     $('#espera')?.remove();$('#blocked')?.remove();
     me={role:'lider',code,name:'Desenvolvedor',dev:true};
     connect();
@@ -791,7 +792,7 @@ body.devtext #login,body.devtext #app{cursor:text}
     bar.querySelectorAll('[data-m]').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   }
   function askLogin(){
-    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="dP" type="password" placeholder="Senha" autocapitalize="off"><label style="display:block;margin:4px 0 10px"><input id="dS" type="checkbox" style="width:auto"> Mostrar senha</label><div id="dErr" style="color:#ffb4b4;margin-bottom:8px">Versão 4</div><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
+    panel('<b>Acesso do desenvolvedor</b><input id="dU" placeholder="Login" autocapitalize="off" autocorrect="off" spellcheck="false"><input id="dP" type="password" placeholder="Senha" autocapitalize="off"><label style="display:block;margin:4px 0 10px"><input id="dS" type="checkbox" style="width:auto"> Mostrar senha</label><div id="dErr" style="color:#ffb4b4;margin-bottom:8px">Versão 6</div><button data-dev id="dOk">Entrar</button> <button data-dev id="dNo">Cancelar</button>');
     q('#dNo').onclick=close;
     q('#dS').onchange=()=>q('#dP').type=q('#dS').checked?'text':'password';
     q('#dOk').onclick=async()=>{
@@ -872,6 +873,12 @@ body.devtext #login,body.devtext #app{cursor:text}
   q('#devExit').onclick=async()=>{setMode(null);await firebase.auth().signOut();if(window.devView)location.reload()};
   q('#devChurch').onclick=churches;
   q('#devHot').onclick=askLogin;
+  // mesmo acesso escondido no logo de dentro do app (topo no celular, lateral no computador)
+  window.addEventListener('click',e=>{
+    if(!e.target.closest('#app .topbar>img, #app .logo'))return;
+    e.preventDefault();e.stopPropagation();
+    if(mode){bar.style.display='flex';churches()}else askLogin();
+  },true);
 
   let watching=null, bloq=false, ate=null, skew=0;
   if(online)firebase.database().ref('.info/serverTimeOffset').on('value',s=>skew=s.val()||0);
@@ -893,6 +900,90 @@ body.devtext #login,body.devtext #app{cursor:text}
   setInterval(checkBlock,1500);checkBlock();
   apply();
   online?.on('value',s=>{try{ui=JSON.parse(s.val())||{t:{},o:{}};localStorage.setItem(K,s.val()||JSON.stringify(ui));apply()}catch(e){}});
+})();
+</script>
+<style>
+#chatbox{display:flex;flex-direction:column;gap:6px;height:55vh;max-height:none;overflow-y:auto;background:#efe7dd;padding:10px;border-radius:14px}
+#chatbox .wa{max-width:82%;padding:7px 10px 4px;border-radius:12px;background:#fff;color:#111;align-self:flex-start;box-shadow:0 1px 1px #0002;overflow-wrap:anywhere;white-space:pre-wrap;flex:none}
+#chatbox .wa.me{align-self:flex-end;background:#dcf8c6}
+#chatbox .wa b{display:block;font-size:12px;color:#6d28d9}
+#chatbox .wa img{display:block;max-width:100%;border-radius:8px;margin:3px 0}
+#chatbox .wa small{display:block;text-align:right;font-size:10px;color:#667}
+#chatAviso{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:10px;right:10px;max-width:420px;margin:auto;z-index:350;background:#211a3d;color:#fff;border-radius:14px;padding:12px;display:none;box-shadow:0 6px 20px #0006;cursor:pointer}
+.naolidas{background:#22c55e;color:#fff;border-radius:99px;padding:0 6px;font-size:11px;font-weight:700;margin-left:3px}
+</style>
+<div id="chatAviso" role="alert"></div>
+<script>
+(function(){
+  const aviso=$('#chatAviso'), FOTO=/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/;
+  let chave=null, lidas=new Set(), avisadas=new Set(), audio=null, timer=null;
+  // o navegador só libera som depois de um toque na tela
+  addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}},{passive:true});
+  function som(){
+    if(!audio)return;
+    [880,1320].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.14;
+      o.frequency.value=f;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+      o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.14)});
+  }
+  const hora=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+
+  RENDER.mensagens=function(){
+    const sec=$('#sec-mensagens');
+    if(!$('#chatbox')){
+      sec.innerHTML='<div class="card"><div class="chatbox" id="chatbox"></div><div style="display:flex;gap:8px;margin-top:10px"><label class="btn" style="cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none;min-width:48px;margin:0" title="Enviar foto">📷<input id="chatFoto" type="file" accept="image/*" hidden></label><input id="chatInput" placeholder="Mensagem" style="flex:1;min-width:0" onkeydown="if(event.key===\'Enter\')sendMsg()"><button class="btn" onclick="sendMsg()">➤</button></div></div>';
+      $('#chatFoto').onchange=foto;
+    }
+    const box=$('#chatbox'), embaixo=!box.childElementCount||box.scrollHeight-box.scrollTop-box.clientHeight<80;
+    box.innerHTML=[...DB.messages].sort((a,b)=>a.at-b.at).map(m=>
+      '<div class="wa'+(m.me?' me':'')+'">'+(m.me?'':'<b>'+esc(m.from)+'</b>')+(FOTO.test(m.img||'')?'<img alt="Foto" src="'+m.img+'">':'')+esc(m.text||'')+'<small>'+hora(m.at)+'</small></div>').join('');
+    if(embaixo){box.scrollTop=box.scrollHeight;box.querySelectorAll('img').forEach(i=>i.onload=()=>box.scrollTop=box.scrollHeight)}
+  };
+  function enviar(extra){
+    DB.messages.push({id:uid(),from:DB.user.name,me:true,at:Date.now(),text:'',...extra});
+    // mantém só as 20 fotos mais recentes para não lotar o banco gratuito
+    DB.messages.filter(m=>m.img).sort((a,b)=>b.at-a.at).slice(20).forEach(m=>{delete m.img;m.text='📷 Foto antiga removida'});
+    save();RENDER.mensagens();$('#chatbox').scrollTop=1e9;
+  }
+  sendMsg=function(){const i=$('#chatInput'),t=i.value.trim();if(!t)return;i.value='';enviar({text:t})};
+  async function foto(e){
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    try{
+      const b=await createImageBitmap(f), k=Math.min(1,640/Math.max(b.width,b.height));
+      const c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);
+      enviar({img:c.toDataURL('image/jpeg',.6)});
+    }catch(err){toast('Não foi possível enviar essa foto')}
+  }
+
+  setInterval(()=>{
+    if(!DB?.messages||$('#app').style.display==='none')return;
+    const k='adoraweb_lido_'+(window.devView?'dev_':'')+DB.ministryCode;
+    if(k!==chave){
+      chave=k;let salvo=null;try{salvo=JSON.parse(localStorage.getItem(k))}catch(e){}
+      lidas=new Set(salvo||DB.messages.map(m=>m.id));avisadas=new Set(DB.messages.map(m=>m.id));
+    }
+    const vendo=page==='mensagens'&&!document.hidden;
+    const novas=DB.messages.filter(m=>!m.me&&!avisadas.has(m.id));
+    DB.messages.forEach(m=>{avisadas.add(m.id);if(vendo||m.me)lidas.add(m.id)});
+    try{localStorage.setItem(k,JSON.stringify([...lidas].slice(-500)))}catch(e){}
+    const n=DB.messages.filter(m=>!m.me&&!lidas.has(m.id)).length;
+    document.querySelectorAll('[onclick*="\'mensagens\'"]').forEach(b=>{
+      let s=b.querySelector('.naolidas');
+      if(!n){s?.remove();return}
+      if(!s){s=document.createElement('span');s.className='naolidas';b.appendChild(s)}
+      if(s.textContent!==String(n))s.textContent=n;
+    });
+    if(novas.length){
+      som();navigator.vibrate?.(150);
+      if(!vendo){
+        const m=novas[novas.length-1];
+        aviso.textContent='💬 '+m.from+': '+(m.text||'📷 Foto');aviso.style.display='block';
+        clearTimeout(timer);timer=setTimeout(()=>aviso.style.display='none',5000);
+      }
+    }
+    if(vendo)aviso.style.display='none';
+  },1000);
+  aviso.onclick=()=>{aviso.style.display='none';go('mensagens')};
 })();
 </script>
 </body>
