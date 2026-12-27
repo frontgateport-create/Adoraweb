@@ -93,7 +93,12 @@ main{margin-left:238px;padding:26px;max-width:1180px}
     </div>
     <div id="memberForm" style="display:none">
       <p class="muted">Peça ao líder o <b>código do ministério</b> ou abra o link de convite que ele enviou. Depois de enviar a solicitação, o líder aprova e você entra na equipe.</p>
-      <label>Seu nome</label><input id="memberName" placeholder="Seu nome completo">
+      <label>Foto de perfil</label>
+      <div style="display:flex;gap:12px;align-items:center;margin:6px 0 10px">
+        <div id="memberPhotoPreview" style="width:64px;height:64px;border-radius:50%;background:#ede9fe;display:flex;align-items:center;justify-content:center;font-size:26px;overflow:hidden">📷</div>
+        <button class="btn-ghost" type="button" onclick="pickMemberPhoto()">Escolher foto</button>
+      </div>
+      <label>Seu nome</label><input id="memberName" placeholder="Nome e sobrenome">
       <label>WhatsApp (com DDD)</label><input id="memberPhone" placeholder="21999998888">
       <label>Sua função</label><select id="memberRole"></select>
       <label>Código do ministério</label><input id="memberCode" placeholder="Ex.: ADORA-7K2P" style="text-transform:uppercase">
@@ -284,14 +289,14 @@ membros(){
        <button class="btn-ghost" onclick="newCode()">Gerar novo</button></div></div></div></div>
    ${pend.length?`<h2>⏳ Solicitações de entrada (${pend.length})</h2>
    <div class="list" style="margin-bottom:16px">${pend.map(r=>`<div class="card"><div class="row">
-     <div><h3>🙋 ${esc(r.name)}</h3><p class="muted">${esc(r.role)}${r.phone?' • 📱 '+esc(r.phone):''} • pediu em ${new Date(r.at).toLocaleString('pt-BR')}</p></div>
+     <div><h3>${photoImg(r,44)}🙋 ${esc(r.name)}</h3><p class="muted">${esc(r.role)}${r.phone?' • 📱 '+esc(r.phone):''} • pediu em ${new Date(r.at).toLocaleString('pt-BR')}</p></div>
      <div class="row"><button class="btn-ok" onclick="approveRequest('${r.id}')">✓ Aprovar e adicionar</button>
      <button class="btn-danger" onclick="rejectRequest('${r.id}')">Recusar</button></div>
    </div></div>`).join('')}</div>`:''}
    <div class="row" style="margin-bottom:12px"><h2 style="margin:0">Equipe do ministério</h2>
    <button class="btn" onclick="editMember()">+ Novo membro</button></div>
    <div class="list">${DB.members.map(m=>`<div class="card"><div class="row">
-     <div><h3>👤 ${esc(m.name)}</h3><p class="muted">${esc(m.role)}${m.phone?' • 📱 '+esc(m.phone):''}${m.email?' • ✉️ '+esc(m.email):''}</p></div>
+     <div><h3>${photoImg(m,44)}👤 ${esc(m.name)}</h3><p class="muted">${esc(m.role)}${m.phone?' • 📱 '+esc(m.phone):''}${m.email?' • ✉️ '+esc(m.email):''}</p></div>
      <div class="row">
        ${m.phone?`<a target="_blank" rel="noopener" href="https://wa.me/${m.phone.replace(/\D/g,'')}?text=${encodeURIComponent('Olá '+m.name+'! Você foi convidado(a) para o ministério no AdoraWeb.')}"><button class="btn-ok">Convidar no WhatsApp</button></a>`:''}
        <button class="btn-ghost" onclick="editMember('${m.id}')">Editar</button>
@@ -557,12 +562,41 @@ function loginTab(which){
   if(which==='member'&&!$('#memberRole').options.length)
     $('#memberRole').innerHTML=FUNCOES.map(f=>`<option>${f}</option>`).join('');
 }
+
+/* ===== Foto de perfil + bloqueio de cadastro duplicado ===== */
+let memberPhoto=null;
+function pickMemberPhoto(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
+  inp.onchange=()=>{const f=inp.files[0];if(!f)return;
+    const url=URL.createObjectURL(f),img=new Image();
+    img.onload=()=>{const c=document.createElement('canvas');const size=240;
+      const sc=Math.max(size/img.width,size/img.height);c.width=size;c.height=size;
+      c.getContext('2d').drawImage(img,(size-img.width*sc)/2,(size-img.height*sc)/2,img.width*sc,img.height*sc);
+      memberPhoto=c.toDataURL('image/jpeg',0.85);
+      const pv=document.querySelector('#memberPhotoPreview');
+      if(pv)pv.innerHTML='<img src="'+memberPhoto+'" style="width:100%;height:100%;object-fit:cover">';
+      toast('📷 Foto de perfil adicionada!')};
+    img.src=url;};
+  inp.click();
+}
+const normName=n=>(n||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ');
+const normPhone=p=>(p||'').replace(/\D/g,'').replace(/^55/,'');
+function isDuplicateIn(list,name,phone){
+  const n=normName(name),ph=normPhone(phone);
+  return (list||[]).some(m=>m&&normName(m.name)===n&&ph&&normPhone(m.phone||m.whats)===ph);
+}
+const photoImg=(m,size)=>m&&m.photo?`<img src="${m.photo}" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px">`:'';
+
 function requestEntry(){
   load();
   const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
-  if(!name){alert('Digite seu nome.');return}
+  const phone=$('#memberPhone').value.trim();
+  if(!name||name.split(' ').length<2){alert('Digite seu nome e sobrenome.');return}
+  if(normPhone(phone).length<10){alert('Digite seu WhatsApp com DDD.');return}
   if(code!==DB.ministryCode){alert('Código não encontrado. Confira o código com o líder do ministério.');return}
-  DB.requests.push({id:uid(),name,phone:$('#memberPhone').value.trim(),role:$('#memberRole').value,status:'pendente',at:Date.now()});
+  if(isDuplicateIn([...(DB.members||[]),...(DB.requests||[]).filter(r=>r.status==='pendente')],name,phone)){
+    alert('⚠️ Você já tem um cadastro com este nome e número. Não é preciso se cadastrar de novo — aguarde a aprovação do líder.');return}
+  DB.requests.push({id:uid(),name,phone,role:$('#memberRole').value,photo:memberPhoto,status:'pendente',at:Date.now()});
   save();
   $('#memberWait').innerHTML=`<div class="card" style="margin-top:14px;background:#f0fdf4">
     <b>✅ Solicitação enviada!</b><p class="muted" style="margin-top:4px">O líder de <b>${esc(DB.user.ministry)}</b> precisa aprovar sua entrada em <b>Membros → Solicitações de entrada</b>. Assim que ele aprovar, você passa a ver as escalas, o repertório e as mensagens da equipe.</p>
@@ -578,7 +612,7 @@ function newCode(){if(confirm('Gerar um código novo? O código antigo deixa de 
 function approveRequest(id){
   const r=DB.requests.find(x=>x.id===id);if(!r)return;
   r.status='aprovado';
-  DB.members.push({id:uid(),name:r.name,role:r.role,phone:r.phone,email:''});
+  DB.members.push({id:uid(),name:r.name,role:r.role,phone:r.phone,email:'',photo:r.photo||null});
   save();toast(r.name+' entrou na equipe 🎉');RENDER.membros();
 }
 function rejectRequest(id){const r=DB.requests.find(x=>x.id===id);if(r)r.status='recusado';save();RENDER.membros()}
@@ -709,11 +743,20 @@ const FIREBASE_CONFIG = {
   requestEntry=async function(){
     load();
     const name=$('#memberName').value.trim(), code=$('#memberCode').value.trim().toUpperCase();
-    if(!name||!/^ADORA-[A-Z0-9]+$/.test(code))return alert('Preencha seu nome e o código do ministério.');
+    const phone=$('#memberPhone').value.trim();
+    if(!name||name.split(' ').length<2||!/^ADORA-[A-Z0-9]+$/.test(code))return alert('Preencha nome e sobrenome e o código do ministério.');
+    if(normPhone(phone).length<10)return alert('Digite seu WhatsApp com DDD.');
     try{
       if(!(await refOf(code).child('ministryCode').get().catch(()=>null))?.exists())return alert('Código não encontrado ou igreja ainda não liberada.');
+      const [reqSnap,memSnap]=await Promise.all([
+        refOf(code).child('requests').get().catch(()=>null),
+        refOf(code).child('members').get().catch(()=>null)]);
+      const existing=[...Object.values(reqSnap?.val()||{}).filter(r=>r&&r.status==='pendente'),
+                      ...Object.values(memSnap?.val()||{})];
+      if(isDuplicateIn(existing,name,phone))
+        return alert('⚠️ Você já tem um cadastro com este nome e número neste ministério. Não é preciso se cadastrar de novo — aguarde a aprovação do líder.');
       const id=uid();
-      await refOf(code).child('requests/'+id).set({id,name,phone:$('#memberPhone').value.trim(),role:$('#memberRole').value,status:'pendente',at:Date.now()});
+      await refOf(code).child('requests/'+id).set({id,name,phone,role:$('#memberRole').value,photo:memberPhoto,status:'pendente',at:Date.now()});
       me={role:'membro',code,name,reqId:id};
       localStorage.setItem(SES,JSON.stringify(me));waitApproval();
     }catch(e){fail(e)}
