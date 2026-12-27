@@ -128,7 +128,7 @@ body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],bod
     </div>
     <label>Seu nome</label><input id="mName" placeholder="Nome e sobrenome">
     <label>WhatsApp</label><input id="mWhats" placeholder="(21) 90000-0000">
-    <label>Função</label><select id="mRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Som</option><option>Outro</option></select>
+    <label>Função</label><select id="mRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Dirigente de Culto</option><option>Mensageiro da Palavra</option><option>Operador de Som</option><option>Imagem e Projeção</option><option>Diácono(a)</option><option>Outro</option></select>
     <label>Código do ministério</label><input id="mCode" placeholder="Ex.: ADORA-7K2P9XYZ" style="text-transform:uppercase">
     <button class="btn" style="width:100%;margin-top:14px" onclick="requestEntry()">Solicitar entrada</button>
    </div>
@@ -210,7 +210,7 @@ body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],bod
   <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('memberAdd')">＋ Adicionar membro</button>
   <div id="memberAdd" style="display:none">
    <label>Nome</label><input id="mbName">
-   <label>Função</label><select id="mbRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Som</option><option>Outro</option></select>
+   <label>Função</label><select id="mbRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Dirigente de Culto</option><option>Mensageiro da Palavra</option><option>Operador de Som</option><option>Imagem e Projeção</option><option>Diácono(a)</option><option>Outro</option></select>
    <label>WhatsApp</label><input id="mbWhats">
    <button class="btn-gold" style="width:100%;margin-top:14px" onclick="addMember()">Salvar membro</button>
   </div>
@@ -260,9 +260,9 @@ body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],bod
 
 <section class="page" id="page-boletim">
  <div class="card">
-  <h2>📋 Boletim de Culto</h2>
+  <h2>📋 Ordem de Culto</h2>
   <p class="muted">Ordem do culto da semana, preparada pelo ministro/líder. Todos da equipe veem aqui, sincronizado em tempo real.</p>
-  <button class="btn" style="width:100%;margin-top:12px" onclick="newBoletim()">＋ Novo boletim de culto</button>
+  <button class="btn" style="width:100%;margin-top:12px" onclick="newBoletim()">＋ Nova ordem de culto</button>
   <div id="bolEditor" style="display:none">
    <label>Culto</label>
    <select id="bolCulto" onchange="bolPreset()">
@@ -318,7 +318,7 @@ body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],bod
  <button data-p="equipe" onclick="go('equipe')"><span class="ic">👥</span>Equipe</button>
  <button data-p="agenda" onclick="go('agenda')"><span class="ic">⛪</span>Agenda</button>
  <button data-p="mensagens" onclick="go('mensagens')"><span class="ic">💬</span>Mensagens</button>
- <button data-p="boletim" onclick="go('boletim')"><span class="ic">📋</span>Boletim</button>
+ <button data-p="boletim" onclick="go('boletim')"><span class="ic">📋</span>Ordem de Culto</button>
  <button data-p="relatorios" onclick="go('relatorios')"><span class="ic">📊</span>Relatórios</button>
 </nav>
 </div>
