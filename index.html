@@ -51,7 +51,16 @@ nav button.on{color:var(--purple);background:#ede9fe}
 .cal .dow{background:none;color:var(--muted);font-size:11px;text-transform:uppercase}
 .bars{display:flex;align-items:flex-end;gap:8px;height:110px;padding-top:10px}
 .bars div{flex:1;background:linear-gradient(180deg,var(--purple2),var(--purple));border-radius:8px 8px 0 0;min-height:6px}
-pre.cifra{background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:14px;white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:14px;line-height:1.7}
+.video-wrap{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden;margin-top:12px}
+.video-wrap iframe,.video-wrap video{position:absolute;inset:0;width:100%;height:100%;border:0}
+.audio-box{background:#f5f3ff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px}
+.audio-box audio{width:100%;margin-top:8px}
+.song-tabs{display:flex;gap:8px;margin-top:14px}
+.song-tabs button{flex:1}
+.song-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.song-links a{flex:1;min-width:130px;text-decoration:none}
+.song-links button{width:100%}
+pre.cifra{max-height:55vh;overflow:auto;word-break:break-word;background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding:14px;white-space:pre-wrap;font-family:ui-monospace,monospace;font-size:14px;line-height:1.7}
 .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--dark);color:#fff;padding:12px 20px;border-radius:999px;font-weight:700;display:none;z-index:90;max-width:92vw;text-align:center}
 .hero{text-align:center;color:#fff;padding:26px 16px 8px}
 .hero .big{font-size:52px;font-weight:900}.hero .big .a{color:#c4b5fd}.hero .big .w{color:var(--gold2)}
@@ -93,7 +102,7 @@ pre.cifra{background:#fffbeb;border:1px solid #fde68a;border-radius:14px;padding
   #printArea .bol-actions{display:none}
 }
 body.membro button[onclick^="newBoletim"],body.membro button[onclick^="editBoletim"],body.membro button[onclick^="saveBoletim"],body.membro #bolEditor{display:none!important}
-body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick="newCode()"]{display:none!important}
+body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick="newCode()"]{display:none!important}
 </style>
 </head>
 <body>
@@ -187,12 +196,19 @@ body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],bod
   <div id="songList" style="margin-top:8px"></div>
   <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('songForm')">＋ Adicionar música</button>
   <div id="songForm" style="display:none">
-   <label>Nome</label><input id="soName" placeholder="Ex.: Bondade de Deus">
+   <label>Nome da música *</label><input id="soName" placeholder="Ex.: Bondade de Deus">
+   <label>Artista / Ministério</label><input id="soArtist" placeholder="Ex.: Isaias Saad">
    <div class="row"><div style="flex:1"><label>Tom</label><input id="soKey" placeholder="G"></div>
    <div style="flex:1"><label>BPM</label><input id="soBpm" type="number" placeholder="72"></div>
    <div style="flex:1"><label>Categoria</label><select id="soCat"><option>Adoração</option><option>Louvor</option><option>Celebração</option><option>Ceia</option></select></div></div>
-   <label>Letra e cifra</label><textarea id="soChords" rows="5" placeholder="[G] Bondade de Deus…"></textarea>
+   <label>🎬 Link do vídeo da música (YouTube, Vimeo ou .mp4)</label><input id="soVideo" type="url" placeholder="https://youtube.com/watch?v=...">
+   <label>🎧 Link do áudio (.mp3, .m4a… ou Spotify)</label><input id="soAudio" type="url" placeholder="https://.../musica.mp3">
+   <label>🎸 Link da cifra</label><input id="soCifraLink" type="url" placeholder="https://www.cifraclub.com.br/...">
+   <label>🔗 Link da música (página)</label><input id="soLink" type="url" placeholder="https://...">
+   <label>📝 Letra</label><textarea id="soLyrics" rows="5" placeholder="Cole a letra da música…"></textarea>
+   <label>🎸 Cifra (texto)</label><textarea id="soChords" rows="6" placeholder="[G] Bondade de Deus…"></textarea>
    <button class="btn-gold" style="width:100%;margin-top:14px" onclick="addSong()">Salvar música</button>
+   <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="clearSongForm()">Limpar / cancelar edição</button>
   </div>
  </div>
  <div class="card" id="songView" style="display:none"></div>
@@ -652,17 +668,37 @@ function delScale(i){if(confirm('Excluir esta escala?')){DB.scales.splice(i,1);s
 function renderSongs(){
   const q=($('#songSearch').value||'').toLowerCase();
   $('#songList').innerHTML=DB.songs.map((s,i)=>({s,i})).filter(({s})=>s.name.toLowerCase().includes(q)).map(({s,i})=>
-   `<div class="item"><div class="avatar">🎵</div><div class="grow"><b>${esc(s.name)}</b>
-    <div class="muted">Tom: ${esc(s.key)} • ${s.bpm||'—'} BPM • ${esc(s.cat)}</div></div>
-    <span class="pill gold">Cifra</span>
-    <button class="btn-ghost" onclick="viewSong(${i})">Abrir</button>
-    <button class="btn-danger" onclick="delSong(${i})">Excluir</button></div>`).join('')
+   `<div class="scale-card"><div class="head"><div class="avatar">🎵</div><h3>${esc(s.name)}</h3></div>
+    ${s.artist?`<div class="line">🎤 ${esc(s.artist)}</div>`:''}
+    <div class="line">Tom: ${esc(s.key||'—')} • ${s.bpm||'—'} BPM • ${esc(s.cat||'')}</div>
+    <div class="line">${[s.video?'🎬 Vídeo':'',s.audio?'🎧 Áudio':'',s.chords?'🎸 Cifra':'',s.lyrics?'📝 Letra':''].filter(Boolean).join(' • ')}</div>
+    <div class="actions"><button class="btn" onclick="viewSong(${i})">▶ Abrir</button>
+    <button class="btn-ghost" onclick="editSong(${i})">✏️ Editar</button>
+    <button class="btn-danger" onclick="delSong(${i})">Excluir</button></div></div>`).join('')
    ||'<p class="muted">Nenhuma música encontrada.</p>';
 }
+let editingSong=-1;
+function clearSongForm(){editingSong=-1;
+  ['soName','soArtist','soKey','soBpm','soVideo','soAudio','soCifraLink','soLink','soLyrics','soChords']
+   .forEach(id=>{const el=$('#'+id);if(el)el.value=''});}
+function editSong(i){const s=DB.songs[i];if(!s)return;editingSong=i;
+  $('#songForm').style.display='block';
+  $('#soName').value=s.name||'';$('#soArtist').value=s.artist||'';$('#soKey').value=s.key||'';
+  $('#soBpm').value=s.bpm||'';$('#soCat').value=s.cat||'Adoração';
+  $('#soVideo').value=s.video||'';$('#soAudio').value=s.audio||'';
+  $('#soCifraLink').value=s.cifraLink||'';$('#soLink').value=s.link||'';
+  $('#soLyrics').value=s.lyrics||'';$('#soChords').value=s.chords||'';
+  $('#songForm').scrollIntoView({behavior:'smooth'});toast('✏️ Editando: '+s.name);}
 function addSong(){
   const name=$('#soName').value.trim();if(!name)return toast('Informe o nome da música.');
-  DB.songs.push({id:uid(),name,key:$('#soKey').value||'C',bpm:+$('#soBpm').value||0,cat:$('#soCat').value,chords:$('#soChords').value});
-  save();renderAll();toast('✅ Música salva na biblioteca!');
+  const data={name,artist:$('#soArtist').value.trim(),key:$('#soKey').value.trim()||'C',
+    bpm:+$('#soBpm').value||0,cat:$('#soCat').value,
+    video:$('#soVideo').value.trim(),audio:$('#soAudio').value.trim(),
+    cifraLink:$('#soCifraLink').value.trim(),link:$('#soLink').value.trim(),
+    lyrics:$('#soLyrics').value,chords:$('#soChords').value};
+  if(editingSong>=0&&DB.songs[editingSong])Object.assign(DB.songs[editingSong],data);
+  else DB.songs.push({id:uid(),...data});
+  clearSongForm();save();renderAll();toast('✅ Música salva na biblioteca!');
 }
 function delSong(i){if(confirm('Excluir esta música?')){DB.songs.splice(i,1);save();renderAll()}}
 const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
@@ -671,19 +707,49 @@ function transposeChord(c,steps){
     let i=NOTES.indexOf(n+(acc==='#'?'#':''));if(acc==='b')i=(NOTES.indexOf(n)+11)%12;
     return NOTES[(i+steps+12)%12]});
 }
-function viewSong(i,steps=0){
-  const s=DB.songs[i];
+function videoEmbed(url){
+  if(!url)return'';
+  let m=url.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);
+  if(m)return `<div class="video-wrap"><iframe src="https://www.youtube.com/embed/${m[1]}" title="Vídeo da música" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>`;
+  m=url.match(/vimeo\.com\/(?:video\/)?(\d+)/);
+  if(m)return `<div class="video-wrap"><iframe src="https://player.vimeo.com/video/${m[1]}" title="Vídeo da música" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>`;
+  if(/\.(mp4|webm|mov)(\?|#|$)/i.test(url))
+    return `<div class="video-wrap"><video controls playsinline preload="metadata" src="${esc(url)}"></video></div>`;
+  return `<div class="song-links"><a href="${esc(url)}" target="_blank" rel="noopener"><button class="btn">🎬 Assistir ao vídeo</button></a></div>`;
+}
+function audioPlayer(url){
+  if(!url)return'';
+  if(/\.(mp3|m4a|ogg|wav|aac)(\?|#|$)/i.test(url))
+    return `<div class="audio-box"><b>🎧 Ouvir a música</b><audio controls preload="metadata" src="${esc(url)}"></audio></div>`;
+  return `<div class="song-links"><a href="${esc(url)}" target="_blank" rel="noopener"><button class="btn">🎧 Ouvir a música</button></a></div>`;
+}
+function viewSong(i,steps=0,tab){
+  const s=DB.songs[i];if(!s)return;
   const chords=(s.chords||'').replace(/\[([^\]]+)\]/g,(_,c)=>'['+transposeChord(c,steps)+']');
   const key=transposeChord(s.key||'C',steps);
+  const showTab=tab||(s.chords?'cifra':'letra');
   const v=$('#songView');v.style.display='block';
-  v.innerHTML=`<h2>${esc(s.name)}</h2>
-   <p class="muted">Tom: <b>${esc(key)}</b> • ${s.bpm||'—'} BPM • ${esc(s.cat)} • Biblioteca de Músicas</p>
-   <pre class="cifra" style="margin-top:12px">${esc(chords)||'Sem cifra cadastrada.'}</pre>
-   <div class="row" style="margin-top:12px">
-    <button class="btn-ghost" onclick="viewSong(${i},${steps-1})">− Tom</button>
-    <button class="btn-gold" onclick="viewSong(${i},${steps+1})">🎵 Transpor Tom +</button>
-    <button class="btn-ghost" onclick="document.querySelector('#songView').style.display='none'">Fechar</button>
-   </div>`;
+  v.innerHTML=`<h2>🎵 ${esc(s.name)}</h2>
+   ${s.artist?`<p class="muted">🎤 ${esc(s.artist)}</p>`:''}
+   <p class="muted">Tom: <b>${esc(key)}</b> • ${s.bpm||'—'} BPM • ${esc(s.cat||'')} • Biblioteca de Músicas</p>
+   ${videoEmbed(s.video)}
+   ${audioPlayer(s.audio)}
+   <div class="song-tabs">
+    <button class="${showTab==='letra'?'btn':'btn-ghost'}" onclick="viewSong(${i},${steps},'letra')">📝 Letra</button>
+    <button class="${showTab==='cifra'?'btn':'btn-ghost'}" onclick="viewSong(${i},${steps},'cifra')">🎸 Cifra</button>
+   </div>
+   ${showTab==='letra'
+     ?`<pre class="cifra" style="margin-top:12px">${esc(s.lyrics||'')||'Sem letra cadastrada.'}</pre>`
+     :`<pre class="cifra" style="margin-top:12px">${esc(chords)||'Sem cifra cadastrada.'}</pre>
+       <div class="row" style="margin-top:12px">
+        <button class="btn-ghost" style="flex:1" onclick="viewSong(${i},${steps-1},'cifra')">− Tom</button>
+        <button class="btn-gold" style="flex:1" onclick="viewSong(${i},${steps+1},'cifra')">🎵 Transpor Tom +</button>
+       </div>`}
+   <div class="song-links">
+    ${s.cifraLink?`<a href="${esc(s.cifraLink)}" target="_blank" rel="noopener"><button class="btn-ghost">🎸 Abrir link da cifra</button></a>`:''}
+    ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener"><button class="btn-ghost">🔗 Abrir link da música</button></a>`:''}
+   </div>
+   <button class="btn-ghost" style="width:100%;margin-top:14px" onclick="document.querySelector('#songView').innerHTML='';document.querySelector('#songView').style.display='none'">Fechar</button>`;
   v.scrollIntoView({behavior:'smooth'});
 }
 
@@ -786,7 +852,7 @@ const FIREBASE_CONFIG = {
     const o={ministry:d.ministry||'',church:d.church||'',ministryCode:d.ministryCode,leaderName:d.leaderName||'',
       members:{},songs:{},schedules:{},messages:{},requests:{},events:{},boletins:{},boletinsSeeded:!!d.boletinsSeeded,unavail:{},integrations:d.integrations||{}};
     (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:m.role,phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null});
-    (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.chords||'',chords:x.chords||'',link:x.link||''});
+    (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.lyrics||'',chords:x.chords||'',link:x.link||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||''});
     (d.scales||[]).forEach(x=>o.schedules[x.id]={id:x.id,title:x.title,date:x.date||'',time:x.time||'',place:x.place||'',
       team:x.team||'',songs:x.songs||'',memberIds:x.memberIds||[],songIds:x.songIds||[],
       confirmedNames:x.confirmed||[],confirmed:x.confirmedObj||{},published:true,notes:x.notes||''});
@@ -801,7 +867,7 @@ const FIREBASE_CONFIG = {
   function fromCloud(v){
     const list=k=>Object.keys(v[k]||{}).sort().map(id=>({id,...v[k][id]}));
     const members=list('members').map(m=>({...m,whats:m.whats||m.phone||'',phone:m.phone||m.whats||''}));
-    const songs=list('songs').map(x=>({...x,name:x.name||x.title||'',chords:x.chords||x.lyrics||'',cat:x.cat||x.folder||''}));
+    const songs=list('songs').map(x=>({...x,name:x.name||x.title||'',lyrics:x.lyrics&&x.lyrics!==x.chords?x.lyrics:'',chords:x.chords||x.lyrics||'',cat:x.cat||x.folder||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||'',link:x.link||'',artist:x.artist||''}));
     const mName=id=>members.find(m=>m.id===id)?.name||'';
     const sName=id=>songs.find(x=>x.id===id)?.name||'';
     const scales=list('schedules').map(x=>{
