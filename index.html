@@ -102,6 +102,35 @@ pre.cifra{max-height:55vh;overflow:auto;word-break:break-word;background:#fffbeb
   #printArea .bol-actions{display:none}
 }
 body.membro button[onclick^="newBoletim"],body.membro button[onclick^="editBoletim"],body.membro button[onclick^="saveBoletim"],body.membro #bolEditor{display:none!important}
+
+/* ===== Escala melhorada ===== */
+.pill.no{background:#fee2e2;color:#b91c1c}
+.assign-row{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px dashed var(--line)}
+.assign-row:last-child{border-bottom:0}
+.assign-row .avatar{width:40px;height:40px;font-size:14px}
+.assign-row .grow{flex:1;min-width:0}
+.assign-row b{font-size:14px;display:block;line-height:1.35;word-break:break-word}
+.assign-row .sub{font-size:12.5px;color:var(--muted);line-height:1.45;word-break:break-word}
+.assign-row .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.assign-row .acts button{padding:8px 10px;font-size:12.5px}
+.song-chip{display:inline-block;margin:3px 4px 3px 0;padding:7px 12px;border-radius:999px;background:#ede9fe;color:var(--purple);font-weight:800;font-size:13px;cursor:pointer;border:1.5px solid #ddd6fe}
+.song-chip:active{transform:scale(.97)}
+.pick-box{border:1.5px solid var(--line);border-radius:14px;padding:10px 12px;margin-top:6px;background:#fbfaff;max-height:300px;overflow:auto}
+.pick-box h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--gold);margin:10px 0 4px}
+.pick-box h4:first-child{margin-top:0}
+.pick-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.pick-item:last-child{border-bottom:0}
+.pick-item input{width:20px;height:20px;flex:none}
+.pick-item .grow{flex:1;min-width:0;word-break:break-word}
+.pick-item .sub{font-size:12px;color:var(--muted)}
+.month-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.month-head b{font-size:16px;text-transform:capitalize}
+.cal button.day{padding:9px 0;border-radius:10px;background:#f5f3ff;font-size:13px;font-weight:700;color:var(--ink)}
+.cal button.day.has{background:#fef3c7;color:#92400e}
+.cal button.day.today{background:var(--purple);color:#fff}
+.cal button.day.sel{outline:3px solid var(--gold2)}
+.cal button.day .dot{display:block;font-size:9px;line-height:1;color:var(--gold)}
+body.membro button[onclick^="editScale"],body.membro button[onclick^="dupScale"],body.membro button[onclick^="waScalePerson"],body.membro #scaleForm{display:none!important}
 body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick="newCode()"]{display:none!important}
 </style>
 </head>
@@ -176,16 +205,34 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
 </section>
 
 <section class="page" id="page-escala">
+ <div class="card"><h2>📅 Visão do mês</h2>
+  <div class="month-head">
+   <button class="btn-ghost" onclick="moveMonth(-1)">◀ Mês anterior</button>
+   <b id="monthTitle"></b>
+   <button class="btn-ghost" onclick="moveMonth(1)">Próximo mês ▶</button>
+  </div>
+  <div class="cal" id="monthCal"></div>
+  <div id="dayScales" style="margin-top:10px"></div>
+ </div>
  <div class="card"><h2>Escala de Louvor</h2><div id="scaleList"></div>
-  <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('scaleForm')">＋ Adicionar escala / ensaio</button>
+  <button class="btn" style="width:100%;margin-top:12px" onclick="openScaleForm()">＋ Adicionar escala / ensaio</button>
   <div id="scaleForm" style="display:none">
+   <h3 id="scaleFormTitle" style="margin-top:14px">Nova escala</h3>
    <label>Evento</label><input id="sTitle" placeholder="Ex.: Culto Domingo Noite">
    <label>Data</label><input id="sDate" type="date">
    <label>Horário</label><input id="sTime" type="time" value="19:00">
    <label>Local</label><input id="sPlace" value="Salão Principal">
-   <label>Equipe (separar por vírgula)</label><input id="sTeam" placeholder="Ana (Vocal), Pedro (Guitarra)">
-   <label>Músicas (separar por vírgula)</label><input id="sSongs" placeholder="Bondade de Deus, Agnus Dei">
+   <label>👥 Equipe por função (marque quem vai servir)</label>
+   <div class="pick-box" id="sTeamPick"></div>
+   <label>Equipe extra em texto (opcional, separar por vírgula)</label>
+   <input id="sTeam" placeholder="Ex.: Convidado (Vocal)">
+   <label>🎵 Músicas do repertório (marque as do culto)</label>
+   <input id="sSongSearch" placeholder="🔍 Buscar música do repertório…" oninput="renderScalePicks()">
+   <div class="pick-box" id="sSongPick"></div>
+   <label>Músicas extras em texto (opcional, separar por vírgula)</label>
+   <input id="sSongs" placeholder="Ex.: Música ainda não cadastrada">
    <button class="btn-gold" style="width:100%;margin-top:14px" onclick="addScale()">Salvar escala</button>
+   <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="closeScaleForm()">Cancelar</button>
   </div>
  </div>
 </section>
@@ -377,7 +424,7 @@ try{
   }
 }catch(e){}
 function ensureIds(){['members','songs','scales','events','msgs','requests','boletins'].forEach(k=>(DB[k]||[]).forEach(x=>{if(!x.id)x.id=uid()}));
- (DB.scales||[]).forEach(x=>{if(!Array.isArray(x.confirmed))x.confirmed=[]});
+ (DB.scales||[]).forEach(x=>{if(!Array.isArray(x.confirmed))x.confirmed=[];if(!Array.isArray(x.assignments))x.assignments=[];if(!Array.isArray(x.songIds))x.songIds=[];if(!x.responses||typeof x.responses!=='object')x.responses={}});
  (DB.members||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||''});
  (DB.requests||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||'';if(!x.status)x.status='pendente'});
  (DB.msgs||[]).forEach(x=>{x.when=x.when||x.at||Date.now();x.at=x.at||x.when;x.from=x.from||'Equipe'})}
@@ -632,37 +679,267 @@ function renderCalendar(){
   }
   $('#calendar').innerHTML=h;
   $('#nextScales').innerHTML=DB.scales.slice(0,3).map(scaleItem).join('')||'<p class="muted">Nenhuma escala ainda.</p>';
-  const vals=DB.scales.map(s=>Math.max(1,s.confirmed.length));
+  const vals=DB.scales.map(s=>Math.max(1,confirmedCount(s)));
   const max=Math.max(4,...vals);
   $('#bars').innerHTML=(vals.length?vals:[2,3,4,3,5,4,6]).map(v=>`<div style="height:${v/max*100}%"></div>`).join('');
 }
-function scaleItem(s,i){
-  const idx=DB.scales.indexOf(s);
+/* ===== Escala melhorada: confirmação, WhatsApp, repertório, funções, conflitos, mês, duplicar ===== */
+const ROLES=['Dirigente de Culto','Mensageiro da Palavra','Vocal','Guitarra','Violão','Teclado','Bateria','Baixo','Operador de Som','Imagem e Projeção','Diácono(a)','Outro'];
+let editingScale=-1, calCursor=new Date(), calSelected='';
+const asList=v=>Array.isArray(v)?v:Object.values(v||{});
+function memberById(id){return (DB.members||[]).find(m=>m.id===id)}
+function memberByName(name){const n=normName(name);return (DB.members||[]).find(m=>normName(m.name)===n)}
+/* equipe estruturada; escalas antigas em texto viram linhas simples */
+function scaleTeam(s){
+  if(Array.isArray(s.assignments)&&s.assignments.length)
+    return s.assignments.map(a=>{const m=memberById(a.memberId)||memberByName(a.name)||{};
+      return {memberId:a.memberId||m.id||'',name:a.name||m.name||'',role:a.role||m.role||'',
+        whats:a.whats||m.whats||m.phone||'',photo:m.photo||a.photo||null}});
+  return String(s.team||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>{
+    const mm=t.match(/^(.*?)\s*\((.*?)\)\s*$/);
+    const name=mm?mm[1].trim():t, role=mm?mm[2].trim():'';
+    const m=memberByName(name)||{};
+    return {memberId:m.id||'',name,role:role||m.role||'',whats:m.whats||m.phone||'',photo:m.photo||null};});
+}
+function respKey(a){return a.memberId||normName(a.name)}
+function scaleStatus(s,a){
+  const r=(s.responses||{})[respKey(a)]||(s.responses||{})[normName(a.name)];
+  if(r==='sim')return 'sim'; if(r==='nao')return 'nao';
+  if((s.confirmed||[]).some(c=>normName(c)===normName(a.name)))return 'sim';
+  if(s.confirmedObj&&a.memberId&&s.confirmedObj[a.memberId]==='sim')return 'sim';
+  return '';
+}
+function confirmedCount(s){return scaleTeam(s).filter(a=>scaleStatus(s,a)==='sim').length}
+function myName(){return ME?.name||localStorage.getItem('adoraweb_meu_nome')||''}
+function isMe(a){const n=myName();return !!n&&normName(n)===normName(a.name)}
+function scaleSongsHTML(s){
+  const linked=(s.songIds||[]).map(id=>{const i=DB.songs.findIndex(x=>x.id===id);
+    return i>=0?`<span class="song-chip" onclick="openSongFromScale(${i})">🎵 ${esc(DB.songs[i].name)}</span>`:''}).join('');
+  const extra=String(s.songs||'').split(',').map(t=>t.trim()).filter(Boolean)
+    .filter(t=>!(s.songIds||[]).some(id=>normName((DB.songs.find(x=>x.id===id)||{}).name)===normName(t)))
+    .map(t=>{const i=DB.songs.findIndex(x=>normName(x.name)===normName(t));
+      return i>=0?`<span class="song-chip" onclick="openSongFromScale(${i})">🎵 ${esc(t)}</span>`
+                  :`<span class="song-chip" style="cursor:default">🎵 ${esc(t)}</span>`}).join('');
+  return (linked+extra)||'<span class="muted">Sem músicas definidas.</span>';
+}
+function openSongFromScale(i){go('repertorio');viewSong(i)}
+function scaleItem(s){
+  const idx=DB.scales.indexOf(s), team=scaleTeam(s);
+  const sim=team.filter(a=>scaleStatus(s,a)==='sim').length,
+        nao=team.filter(a=>scaleStatus(s,a)==='nao').length,
+        pend=team.length-sim-nao;
+  const rows=team.map((a,j)=>{
+    const st=scaleStatus(s,a);
+    const pill=st==='sim'?'<span class="pill ok">✅ Confirmado</span>'
+              :st==='nao'?'<span class="pill no">❌ Não pode</span>'
+              :'<span class="pill wait">⏳ Aguardando</span>';
+    const canAnswer=isLeader()||isMe(a)||!myName();
+    return `<div class="assign-row">${avatarHTML(a)}
+     <div class="grow"><b>${esc(a.name)}</b>
+      <div class="sub">${esc(a.role||'Equipe')}${a.whats?' • 📱 '+esc(a.whats):''}</div>
+      <div class="sub">${pill}</div></div>
+     <div class="acts">
+      ${canAnswer?`<button class="btn" onclick="answerScale(${idx},${j},'sim')">✅ Confirmo</button>
+      <button class="btn-danger" onclick="answerScale(${idx},${j},'nao')">❌ Não posso</button>`:''}
+      ${a.whats?`<button class="btn-ghost" onclick="waScalePerson(${idx},${j})">📱 WhatsApp</button>`:''}
+     </div></div>`}).join('');
   return `<div class="scale-card">
-   <div class="head"><div class="avatar">📅</div><h3>${esc(s.title)}</h3>
-    <span class="pill ${s.confirmed.length?'ok':'wait'}">${s.confirmed.length?s.confirmed.length+' confirmado(s)':'Pendente'}</span></div>
-   <div class="line">🗓️ ${fmtDate(s.date)} às ${esc(s.time)}</div>
-   <div class="line">📍 ${esc(s.place)}</div>
-   <div class="line">👥 ${esc(s.team)}</div>
-   <div class="line">🎵 ${esc(s.songs)}</div>
-   <div class="actions"><button class="btn" onclick="confirmScale(${idx})">Confirmar Presença</button>
-   <button class="btn-ghost" onclick="shareScale(${idx})">WhatsApp</button>
+   <div class="head"><div class="avatar">📅</div><h3>${esc(s.title)}</h3></div>
+   <div class="line">🗓️ ${fmtDate(s.date)} às ${esc(s.time||'')}</div>
+   <div class="line">📍 ${esc(s.place||'')}</div>
+   <div class="line">👥 ${team.length} escalado(s) • ✅ ${sim} confirmado(s) • ❌ ${nao} não pode(m) • ⏳ ${pend} aguardando</div>
+   <div>${rows||'<div class="line">Equipe ainda não definida.</div>'}</div>
+   <div class="line" style="margin-top:8px">🎶 Músicas (toque para abrir vídeo, áudio, letra e cifra):</div>
+   <div>${scaleSongsHTML(s)}</div>
+   <div class="actions">
+   <button class="btn" onclick="shareScale(${idx})">📱 Enviar escala no WhatsApp</button>
+   <button class="btn-ghost" onclick="editScale(${idx})">✏️ Editar</button>
+   <button class="btn-ghost" onclick="dupScale(${idx})">🔁 Duplicar</button>
    <button class="btn-danger" onclick="delScale(${idx})">Excluir</button></div></div>`;
 }
-function renderScales(){$('#scaleList').innerHTML=DB.scales.map(scaleItem).join('')||'<p class="muted">Nenhuma escala. Adicione a primeira abaixo.</p>'}
-function addScale(){
-  const title=$('#sTitle').value.trim();if(!title)return toast('Informe o evento.');
-  DB.scales.push({id:uid(),title,date:$('#sDate').value,time:$('#sTime').value,place:$('#sPlace').value||'Salão Principal',team:$('#sTeam').value,songs:$('#sSongs').value,confirmed:[]});
-  DB.scales.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));save();renderAll();toast('✅ Escala salva!');
+function renderScales(){
+  $('#scaleList').innerHTML=DB.scales.map(scaleItem).join('')||'<p class="muted">Nenhuma escala. Adicione a primeira abaixo.</p>';
+  renderMonth();
 }
-function confirmScale(i){
+/* ---- visão do mês ---- */
+function moveMonth(n){calCursor=new Date(calCursor.getFullYear(),calCursor.getMonth()+n,1);renderMonth()}
+function pickDay(iso){calSelected=calSelected===iso?'':iso;renderMonth()}
+function renderMonth(){
+  const box=$('#monthCal');if(!box)return;
+  const y=calCursor.getFullYear(),m=calCursor.getMonth();
+  $('#monthTitle').textContent=calCursor.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const first=new Date(y,m,1).getDay(),days=new Date(y,m+1,0).getDate();
+  const today=new Date().toISOString().slice(0,10);
+  let h=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(d=>`<div class="dow">${d}</div>`).join('');
+  for(let i=0;i<first;i++)h+='<div style="background:none"></div>';
+  for(let d=1;d<=days;d++){
+    const iso=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const n=DB.scales.filter(x=>x.date===iso).length;
+    h+=`<button class="day ${iso===today?'today':n?'has':''} ${iso===calSelected?'sel':''}" onclick="pickDay('${iso}')">${d}${n?`<span class="dot">● ${n}</span>`:''}</button>`;
+  }
+  box.innerHTML=h;
+  const dayBox=$('#dayScales');
+  if(!calSelected){dayBox.innerHTML='<p class="muted">Toque num dia marcado para ver as escalas daquele dia.</p>';return}
+  const list=DB.scales.filter(x=>x.date===calSelected);
+  dayBox.innerHTML=`<h3>Escalas de ${fmtDate(calSelected)}</h3>`+
+    (list.map(scaleItem).join('')||'<p class="muted">Nenhuma escala neste dia.</p>');
+}
+/* ---- confirmação de presença ---- */
+function answerScale(i,j,ans){
+  const s=DB.scales[i];if(!s)return;
+  const a=scaleTeam(s)[j];if(!a)return;
+  if(!isLeader()&&myName()&&!isMe(a))return toast('Você só pode responder pela sua própria presença.');
+  if(!myName())localStorage.setItem('adoraweb_meu_nome',a.name);
+  if(!s.responses||typeof s.responses!=='object')s.responses={};
+  s.responses[respKey(a)]=ans;
+  if(!Array.isArray(s.confirmed))s.confirmed=[];
+  s.confirmed=s.confirmed.filter(c=>normName(c)!==normName(a.name));
+  if(ans==='sim')s.confirmed.push(a.name);
+  save();renderAll();
+  toast(ans==='sim'?'✅ Presença confirmada, '+a.name+'!':'❌ Registrado: '+a.name+' não pode nesta escala.');
+}
+function confirmScale(i){ /* compatibilidade */
+  const s=DB.scales[i];if(!s)return;
+  const team=scaleTeam(s),j=team.findIndex(isMe);
+  if(j>=0)return answerScale(i,j,'sim');
   const name=prompt('Seu nome para confirmar presença:');if(!name)return;
-  if(!DB.scales[i].confirmed.includes(name))DB.scales[i].confirmed.push(name);
+  const k=team.findIndex(a=>normName(a.name)===normName(name));
+  if(k>=0)return answerScale(i,k,'sim');
+  if(!s.confirmed.includes(name))s.confirmed.push(name);
   save();renderAll();toast('✅ Presença confirmada, '+name+'!');
 }
-function shareScale(i){const s=DB.scales[i];
-  const t=`🎵 *Escala de Louvor — ${s.title}*\n📅 ${fmtDate(s.date)} às ${s.time}\n📍 ${s.place}\n👥 ${s.team}\n🎶 ${s.songs}\nConfirme sua presença no AdoraWeb!`;
-  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')}
+/* ---- WhatsApp ---- */
+function scaleText(s,person){
+  const team=scaleTeam(s);
+  const songs=[...(s.songIds||[]).map(id=>(DB.songs.find(x=>x.id===id)||{}).name).filter(Boolean),
+               ...String(s.songs||'').split(',').map(t=>t.trim()).filter(Boolean)]
+              .filter((v,i,a)=>a.findIndex(x=>normName(x)===normName(v))===i);
+  return `🎵 *Escala de Louvor — ${s.title}*\n📅 ${fmtDate(s.date)} às ${s.time||''}\n📍 ${s.place||''}\n`+
+    (person?`🙋 ${person.name}, você está escalado(a) como *${person.role||'Equipe'}*.\n`
+           :`👥 Equipe:\n${team.map(a=>'• '+a.name+(a.role?' ('+a.role+')':'')).join('\n')}\n`)+
+    (songs.length?`🎶 Músicas: ${songs.join(', ')}\n`:'')+
+    `Confirme sua presença no AdoraWeb: adoraweb.com.br`;
+}
+function shareScale(i){const s=DB.scales[i];if(!s)return;
+  window.open('https://wa.me/?text='+encodeURIComponent(scaleText(s)),'_blank')}
+function waScalePerson(i,j){
+  const s=DB.scales[i];if(!s)return;
+  const a=scaleTeam(s)[j];if(!a||!a.whats)return toast('Este membro não tem WhatsApp cadastrado.');
+  let digits=normPhone(a.whats);if(digits.length<=11)digits='55'+digits;
+  window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(scaleText(s,a)),'_blank');
+}
+/* ---- montar / editar escala ---- */
+function openScaleForm(){
+  editingScale=-1;$('#scaleFormTitle').textContent='Nova escala';
+  ['sTitle','sTeam','sSongs','sSongSearch'].forEach(id=>$('#'+id).value='');
+  $('#sDate').value='';$('#sTime').value='19:00';$('#sPlace').value='Salão Principal';
+  renderScalePicks([],[]);
+  $('#scaleForm').style.display='block';
+  $('#scaleForm').scrollIntoView({behavior:'smooth'});
+}
+function closeScaleForm(){$('#scaleForm').style.display='none';editingScale=-1}
+function editScale(i){
+  const s=DB.scales[i];if(!s)return;editingScale=i;
+  $('#scaleFormTitle').textContent='Editar escala: '+s.title;
+  $('#sTitle').value=s.title||'';$('#sDate').value=s.date||'';
+  $('#sTime').value=s.time||'19:00';$('#sPlace').value=s.place||'';
+  const team=scaleTeam(s);
+  const pickedIds=team.map(a=>a.memberId).filter(Boolean);
+  const extra=team.filter(a=>!a.memberId).map(a=>a.name+(a.role?' ('+a.role+')':''));
+  $('#sTeam').value=extra.join(', ');
+  $('#sSongs').value=s.songs||'';$('#sSongSearch').value='';
+  renderScalePicks(pickedIds,s.songIds||[]);
+  $('#scaleForm').style.display='block';
+  $('#scaleForm').scrollIntoView({behavior:'smooth'});
+}
+function renderScalePicks(pickedMembers,pickedSongs){
+  const curM=pickedMembers||[...document.querySelectorAll('.pick-member:checked')].map(x=>x.value);
+  const curS=pickedSongs||[...document.querySelectorAll('.pick-song:checked')].map(x=>x.value);
+  const byRole={};
+  (DB.members||[]).forEach(m=>{const r=m.role||'Outro';(byRole[r]=byRole[r]||[]).push(m)});
+  const roles=[...ROLES.filter(r=>byRole[r]),...Object.keys(byRole).filter(r=>!ROLES.includes(r))];
+  $('#sTeamPick').innerHTML=roles.length?roles.map(r=>`<h4>${esc(r)}</h4>`+
+    byRole[r].map(m=>`<label class="pick-item" style="text-transform:none;letter-spacing:0;margin:0">
+      <input type="checkbox" class="pick-member" value="${esc(m.id)}" ${curM.includes(m.id)?'checked':''}>
+      ${avatarHTML(m)}<span class="grow">${esc(m.name)}<div class="sub">${esc(m.role||'')}${m.whats?' • 📱 '+esc(m.whats):''}</div></span></label>`).join('')
+    ).join(''):'<p class="muted">Nenhum membro cadastrado ainda. Cadastre na aba Equipe ou use o texto abaixo.</p>';
+  const q=normName($('#sSongSearch')?.value||'');
+  const songs=(DB.songs||[]).filter(x=>!q||normName(x.name).includes(q));
+  $('#sSongPick').innerHTML=songs.length?songs.map(x=>`<label class="pick-item" style="text-transform:none;letter-spacing:0;margin:0">
+      <input type="checkbox" class="pick-song" value="${esc(x.id)}" ${curS.includes(x.id)?'checked':''}>
+      <span class="grow">🎵 ${esc(x.name)}<div class="sub">Tom ${esc(x.key||'—')}${x.artist?' • '+esc(x.artist):''}</div></span></label>`).join('')
+    :'<p class="muted">Nenhuma música encontrada no repertório.</p>';
+}
+function scaleConflicts(data,ignoreIdx){
+  const warnings=[],date=data.date,time=data.time||'';
+  if(!date)return warnings;
+  const names=new Set(data.assignments.map(a=>normName(a.name)));
+  const ids=new Set(data.assignments.map(a=>a.memberId).filter(Boolean));
+  DB.scales.forEach((x,i)=>{
+    if(i===ignoreIdx||x.date!==date)return;
+    if(time&&x.time&&x.time!==time)return;
+    scaleTeam(x).forEach(a=>{
+      if((a.memberId&&ids.has(a.memberId))||names.has(normName(a.name)))
+        warnings.push(`${a.name} já está na escala "${x.title}" neste dia${x.time?' às '+x.time:''}.`);
+    });
+  });
+  asList(DB.unavail).forEach(u=>{
+    if(!u)return;
+    const from=u.from||u.date||'',to=u.to||u.date||from;
+    if(!from||date<from||date>to)return;
+    const who=u.name||(memberById(u.memberId)||{}).name||'';
+    if((u.memberId&&ids.has(u.memberId))||(who&&names.has(normName(who))))
+      warnings.push(`${who||'Um escalado'} registrou indisponibilidade nesta data${u.reason?' ('+u.reason+')':''}.`);
+  });
+  return [...new Set(warnings)];
+}
+function addScale(){
+  const title=$('#sTitle').value.trim();if(!title)return toast('Informe o evento.');
+  const picked=[...document.querySelectorAll('.pick-member:checked')].map(x=>x.value);
+  const assignments=picked.map(id=>{const m=memberById(id);return m?
+    {memberId:m.id,name:m.name,role:m.role||'',whats:m.whats||m.phone||''}:null}).filter(Boolean);
+  String($('#sTeam').value||'').split(',').map(t=>t.trim()).filter(Boolean).forEach(t=>{
+    const mm=t.match(/^(.*?)\s*\((.*?)\)\s*$/);
+    const name=mm?mm[1].trim():t;
+    if(!assignments.some(a=>normName(a.name)===normName(name))){
+      const m=memberByName(name);
+      assignments.push({memberId:m?.id||'',name,role:mm?mm[2].trim():(m?.role||''),whats:m?.whats||m?.phone||''});}
+  });
+  const songIds=[...document.querySelectorAll('.pick-song:checked')].map(x=>x.value);
+  const data={title,date:$('#sDate').value,time:$('#sTime').value,
+    place:$('#sPlace').value||'Salão Principal',
+    team:assignments.map(a=>a.name+(a.role?' ('+a.role+')':'')).join(', '),
+    songs:$('#sSongs').value.trim(),assignments,songIds,
+    memberIds:assignments.map(a=>a.memberId).filter(Boolean)};
+  const warnings=scaleConflicts(data,editingScale);
+  if(warnings.length&&!confirm('⚠️ Atenção:\n\n'+warnings.join('\n')+'\n\nSalvar mesmo assim?'))return;
+  if(editingScale>=0&&DB.scales[editingScale]){
+    const old=DB.scales[editingScale];
+    const keep={};assignments.forEach(a=>{const st=scaleStatus(old,a);if(st)keep[respKey(a)]=st});
+    Object.assign(old,data,{responses:keep,
+      confirmed:assignments.filter(a=>keep[respKey(a)]==='sim').map(a=>a.name)});
+  }else{
+    DB.scales.push({id:uid(),...data,confirmed:[],responses:{}});
+  }
+  DB.scales.sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
+  closeScaleForm();save();renderAll();toast('✅ Escala salva e sincronizada!');
+}
+function dupScale(i){
+  const s=DB.scales[i];if(!s)return;
+  const base=s.date?new Date(s.date+'T12:00'):new Date();
+  base.setDate(base.getDate()+7);
+  const suggested=base.toISOString().slice(0,10);
+  const date=prompt('Duplicar "'+s.title+'" para qual data? (AAAA-MM-DD)',suggested);
+  if(!date)return;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return toast('Data inválida. Use AAAA-MM-DD.');
+  const copy=structuredClone(s);
+  copy.id=uid();copy.date=date;copy.confirmed=[];copy.responses={};delete copy.confirmedObj;
+  const warnings=scaleConflicts({...copy,assignments:scaleTeam(copy)},-1);
+  if(warnings.length&&!confirm('⚠️ Atenção:\n\n'+warnings.join('\n')+'\n\nDuplicar mesmo assim?'))return;
+  DB.scales.push(copy);
+  DB.scales.sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
+  save();renderAll();toast('🔁 Escala duplicada para '+fmtDate(date)+'! Confirmações zeradas.');
+}
 function delScale(i){if(confirm('Excluir esta escala?')){DB.scales.splice(i,1);save();renderAll()}}
 
 function renderSongs(){
@@ -804,7 +1081,7 @@ function addMsg(){const t=$('#msgText').value.trim();if(!t)return toast('Escreva
   DB.msgs.push({id:uid(),text:t,from:ME?.name||DB.leaderName||'Equipe',when:Date.now(),at:Date.now()});$('#msgText').value='';save();renderAll();toast('💬 Mensagem enviada para a equipe!')}
 
 function renderReports(){
-  const total=DB.scales.reduce((a,s)=>a+s.confirmed.length,0);
+  const total=DB.scales.reduce((a,s)=>a+confirmedCount(s),0);
   $('#reportList').innerHTML=
    `<div class="grid">
      <div class="tile t-purple"><div class="ic">📅</div><b>${DB.scales.length} escalas</b><span>cultos e ensaios</span></div>
@@ -813,7 +1090,7 @@ function renderReports(){
      <div class="tile t-green"><div class="ic">✅</div><b>${total} presenças</b><span>confirmadas</span></div>
     </div>`+
    DB.members.map(m=>{
-     const n=DB.scales.filter(s=>s.confirmed.some(c=>c.toLowerCase()===m.name.toLowerCase())).length;
+     const n=DB.scales.filter(s=>scaleTeam(s).some(a=>normName(a.name)===normName(m.name)&&scaleStatus(s,a)==='sim')).length;
      return `<div class="item">${avatarHTML(m)}<div class="grow"><b>${esc(m.name)}</b>
       <div class="muted">${esc(m.role)}</div></div><span class="pill">${n} confirmação(ões)</span></div>`}).join('');
 }
@@ -854,8 +1131,11 @@ const FIREBASE_CONFIG = {
     (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:m.role,phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null});
     (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.lyrics||'',chords:x.chords||'',link:x.link||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||''});
     (d.scales||[]).forEach(x=>o.schedules[x.id]={id:x.id,title:x.title,date:x.date||'',time:x.time||'',place:x.place||'',
-      team:x.team||'',songs:x.songs||'',memberIds:x.memberIds||[],songIds:x.songIds||[],
+      team:x.team||'',songs:x.songs||'',
+      memberIds:(x.assignments||[]).map(a=>a.memberId).filter(Boolean).length?(x.assignments||[]).map(a=>a.memberId).filter(Boolean):(x.memberIds||[]),
+      songIds:x.songIds||[],assignments:x.assignments||[],responses:x.responses||{},
       confirmedNames:x.confirmed||[],confirmed:x.confirmedObj||{},published:true,notes:x.notes||''});
+    (Array.isArray(d.unavail)?d.unavail:[]).forEach((x,i)=>{if(x)o.unavail[x.id||('u'+i)]=x});
     (d.msgs||[]).forEach(x=>o.messages[x.id]={id:x.id,from:x.from||'Equipe',text:x.text||'',at:x.at||x.when||Date.now(),when:x.when||x.at||Date.now()});
     (d.requests||[]).forEach(x=>o.requests[x.id]={id:x.id,name:x.name,phone:x.phone||x.whats||'',whats:x.whats||x.phone||'',role:x.role,photo:x.photo||null,status:x.status||'pendente',at:x.at||Date.now()});
     (d.events||[]).forEach(x=>o.events[x.id]={id:x.id,title:x.title,date:x.date||'',info:x.info||''});
@@ -872,8 +1152,11 @@ const FIREBASE_CONFIG = {
     const sName=id=>songs.find(x=>x.id===id)?.name||'';
     const scales=list('schedules').map(x=>{
       const confNames=x.confirmedNames||Object.keys(x.confirmed||{}).filter(id=>x.confirmed[id]==='sim').map(mName).filter(Boolean);
+      const assignments=Array.isArray(x.assignments)?x.assignments:Object.values(x.assignments||{});
       return {...x,team:x.team||(x.memberIds||[]).map(mName).filter(Boolean).join(', '),
         songs:x.songs||(x.songIds||[]).map(sName).filter(Boolean).join(', '),
+        assignments,songIds:Array.isArray(x.songIds)?x.songIds:Object.values(x.songIds||{}),
+        responses:x.responses||{},
         confirmed:Array.isArray(confNames)?confNames:[],confirmedObj:x.confirmed||{}}});
     return {church:v.church||DB.church||'',ministry:v.ministry||'',ministryCode:v.ministryCode,
       leaderName:v.leaderName||DB.leaderName||'',members,songs,scales,
@@ -883,6 +1166,7 @@ const FIREBASE_CONFIG = {
       boletins:(()=>{const bl=list('boletins').map(x=>({...x,items:Array.isArray(x.items)?x.items:Object.values(x.items||{})}));
         return bl.length||v.boletinsSeeded?bl:structuredClone(seed.boletins)})(),
       boletinsSeeded:!!v.boletinsSeeded||!(list('boletins').length),
+      unavail:Object.keys(v.unavail||{}).map(id=>({id,...v.unavail[id]})),
       integrations:v.integrations||{},churches:DB.churches,devPass:DB.devPass,migrated:true};
   }
   function diff(a,b,path,out){
