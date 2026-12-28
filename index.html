@@ -130,8 +130,13 @@ body.membro button[onclick^="newBoletim"],body.membro button[onclick^="editBolet
 .cal button.day.today{background:var(--purple);color:#fff}
 .cal button.day.sel{outline:3px solid var(--gold2)}
 .cal button.day .dot{display:block;font-size:9px;line-height:1;color:var(--gold)}
-body.membro button[onclick^="editScale"],body.membro button[onclick^="dupScale"],body.membro button[onclick^="waScalePerson"],body.membro #scaleForm{display:none!important}
-body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick="newCode()"]{display:none!important}
+.role-picker{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.role-picker label{display:flex;align-items:center;gap:7px;text-transform:none;letter-spacing:0;font-size:13.5px;color:var(--ink);background:#f5f3ff;border:1.5px solid var(--line);border-radius:999px;padding:8px 12px;margin:0;cursor:pointer}
+.role-picker input{width:18px;height:18px;flex:none}
+.role-picker label:has(input:checked){background:#ede9fe;border-color:var(--purple2);color:var(--purple)}
+body.membro.nao-musico button[onclick^="openScaleForm"],body.membro.nao-musico button[onclick^="editScale"],body.membro.nao-musico button[onclick^="dupScale"],body.membro.nao-musico button[onclick^="delScale"],body.membro.nao-musico button[onclick^="waScalePerson"],body.membro.nao-musico #scaleForm{display:none!important}
+body.membro.musico button[onclick^="waScalePerson"]{display:inline-block}
+body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick^="editMember"],body.membro button[onclick^="openMemberAdd"],body.membro #memberAdd,body.membro button[onclick="newCode()"]{display:none!important}
 </style>
 </head>
 <body>
@@ -166,7 +171,9 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
     </div>
     <label>Seu nome</label><input id="mName" placeholder="Nome e sobrenome">
     <label>WhatsApp</label><input id="mWhats" placeholder="(21) 90000-0000">
-    <label>Função</label><select id="mRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Dirigente de Culto</option><option>Mensageiro da Palavra</option><option>Operador de Som</option><option>Imagem e Projeção</option><option>Diácono(a)</option><option>Outro</option></select>
+    <label>Suas funções (pode marcar mais de uma)</label>
+    <div class="role-picker" id="mRoles"></div>
+    <p class="muted" style="margin-top:6px">Ex.: Teclado + Vocal + Ministro(a) de Louvor. Quem tem função musical pode montar escala; as demais funções visualizam tudo e confirmam presença.</p>
     <label>Código do ministério</label><input id="mCode" placeholder="Ex.: ADORA-7K2P9XYZ" style="text-transform:uppercase">
     <button class="btn" style="width:100%;margin-top:14px" onclick="requestEntry()">Solicitar entrada</button>
    </div>
@@ -214,7 +221,7 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
   <div class="cal" id="monthCal"></div>
   <div id="dayScales" style="margin-top:10px"></div>
  </div>
- <div class="card"><h2>Escala de Louvor</h2><div id="scaleList"></div>
+ <div class="card"><h2>Escala de Louvor</h2><div id="scalePermNotice"></div><div id="scaleList"></div>
   <button class="btn" style="width:100%;margin-top:12px" onclick="openScaleForm()">＋ Adicionar escala / ensaio</button>
   <div id="scaleForm" style="display:none">
    <h3 id="scaleFormTitle" style="margin-top:14px">Nova escala</h3>
@@ -270,12 +277,14 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
   <button class="btn-ghost" onclick="newCode()">Gerar novo</button></div>
   <div id="requestList"></div>
   <div id="memberList"></div>
-  <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('memberAdd')">＋ Adicionar membro</button>
+  <button class="btn" style="width:100%;margin-top:12px" onclick="openMemberAdd()">＋ Adicionar membro</button>
   <div id="memberAdd" style="display:none">
    <label>Nome</label><input id="mbName">
-   <label>Função</label><select id="mbRole"><option>Vocal</option><option>Guitarra</option><option>Violão</option><option>Teclado</option><option>Bateria</option><option>Baixo</option><option>Dirigente de Culto</option><option>Mensageiro da Palavra</option><option>Operador de Som</option><option>Imagem e Projeção</option><option>Diácono(a)</option><option>Outro</option></select>
+   <label>Funções (pode marcar mais de uma)</label>
+   <div class="role-picker" id="mbRoles"></div>
    <label>WhatsApp</label><input id="mbWhats">
    <button class="btn-gold" style="width:100%;margin-top:14px" onclick="addMember()">Salvar membro</button>
+   <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="cancelEditMember()">Cancelar edição</button>
   </div>
  </div>
 </section>
@@ -391,9 +400,52 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 let ME=null; const isLeader=()=>!ME||ME.role==='lider';
+/* ===== Funções múltiplas e permissão de montar escala ===== */
+const ALL_ROLES=['Ministro(a) de Louvor','Vocal','Guitarra','Violão','Teclado','Bateria','Baixo','Dirigente de Culto','Mensageiro da Palavra','Operador de Som','Imagem e Projeção','Diácono(a)','Outro'];
+const MUSICAL_ROLES=['Ministro(a) de Louvor','Vocal','Guitarra','Violão','Teclado','Bateria','Baixo'];
+function rolesOf(person){
+  if(!person)return[];
+  let r=person.roles;
+  if(r&&!Array.isArray(r))r=Object.values(r);
+  if(Array.isArray(r)&&r.length)return[...new Set(r.filter(Boolean))];
+  return String(person.role||'').split(',').map(x=>x.trim()).filter(Boolean);
+}
+const rolesText=person=>rolesOf(person).join(', ')||'Outro';
+const isMusician=person=>rolesOf(person).some(r=>MUSICAL_ROLES.includes(r));
+function myMemberRecord(){
+  const n=ME?.name||localStorage.getItem('adoraweb_meu_nome')||'';
+  return (DB?.members||[]).find(m=>normName(m.name)===normName(n))||null;
+}
+function canBuildScale(){
+  if(isLeader())return true;
+  const mine=myMemberRecord();
+  if(mine)return isMusician(mine);
+  return isMusician({roles:ME?.roles,role:ME?.memberRole});
+}
+function rolePickerHTML(cls,selected){
+  const sel=selected||[];
+  return ALL_ROLES.map(r=>`<label><input type="checkbox" class="${cls}" value="${esc(r)}" ${sel.includes(r)?'checked':''}>${esc(r)}${MUSICAL_ROLES.includes(r)?' 🎵':''}</label>`).join('');
+}
+function pickedRoles(cls){return[...document.querySelectorAll('.'+cls+':checked')].map(x=>x.value)}
+function renderRolePickers(){
+  const m=document.querySelector('#mRoles');if(m&&!m.innerHTML)m.innerHTML=rolePickerHTML('pick-role-entry',['Vocal']);
+  const mb=document.querySelector('#mbRoles');if(mb&&!mb.innerHTML)mb.innerHTML=rolePickerHTML('pick-role-member',['Vocal']);
+}
+function applyPermClasses(){
+  const member=ME?.role==='membro';
+  document.body.classList.toggle('membro',member);
+  document.body.classList.toggle('musico',member&&canBuildScale());
+  document.body.classList.toggle('nao-musico',member&&!canBuildScale());
+  const notice=document.querySelector('#scalePermNotice');
+  if(notice)notice.innerHTML=!member
+    ?'<p class="muted" style="margin-bottom:10px"><span class="pill ok">👑 Líder</span> Você pode montar, editar e duplicar escalas.</p>'
+    :canBuildScale()
+    ?'<p class="muted" style="margin-bottom:10px"><span class="pill ok">🎵 Pode montar escala</span> Suas funções: '+esc(rolesText(myMemberRecord()||{roles:ME?.roles,role:ME?.memberRole}))+'</p>'
+    :'<p class="muted" style="margin-bottom:10px"><span class="pill wait">👀 Somente visualização da escala</span> Suas funções ('+esc(rolesText(myMemberRecord()||{roles:ME?.roles,role:ME?.memberRole}))+') não montam escala, mas você vê tudo e confirma presença. Montar escala é do líder e de quem tem função musical.</p>';
+}
 const KEY='adoraweb-novo-v1';
 const seed={church:'Souza Tecnologia',ministry:'Ministério de Louvor',ministryCode:'LOUVE-'+Math.random().toString(36).slice(2,6).toUpperCase(),requests:[],
-members:[{name:'Ana Souza',role:'Vocal',whats:''},{name:'Pedro Almeida',role:'Guitarra',whats:''},{name:'Maria Souza',role:'Teclado',whats:''},{name:'João Silva',role:'Bateria',whats:''}],
+members:[{name:'Ana Souza',role:'Vocal',roles:['Vocal'],whats:''},{name:'Pedro Almeida',role:'Guitarra',roles:['Guitarra'],whats:''},{name:'Maria Souza',role:'Teclado, Vocal, Ministro(a) de Louvor',roles:['Teclado','Vocal','Ministro(a) de Louvor'],whats:''},{name:'João Silva',role:'Bateria',roles:['Bateria'],whats:''}],
 songs:[{name:'Bondade de Deus',key:'G',bpm:72,cat:'Adoração',chords:'[G] Tua bondade me seguirá\n[C] Todos os dias da minha vida'},
 {name:'Agnus Dei',key:'A',bpm:66,cat:'Adoração',chords:'[A] Santo, santo é o Senhor\n[E] Deus Todo-Poderoso'},
 {name:'Casa do Pai',key:'D',bpm:76,cat:'Louvor',chords:'[D] Na casa do Pai há lugar\n[G] Para todos os filhos'},
@@ -418,15 +470,15 @@ try{
     if(old.ministryCode)DB.ministryCode=old.ministryCode;
     const seen=new Set(DB.members.map(m=>(m.name||'').toLowerCase()));
     (old.members||[]).forEach(m=>{if(m.name&&!seen.has(m.name.toLowerCase()))
-      DB.members.push({name:m.name,role:m.role||'Outro',whats:m.phone||m.whats||'',photo:m.photo||null})});
-    (old.requests||[]).forEach(r=>{if(r.name)DB.requests.push({name:r.name,role:r.role||'Outro',whats:r.phone||r.whats||'',photo:r.photo||null})});
+      DB.members.push({name:m.name,role:m.role||'Outro',roles:rolesOf(m),whats:m.phone||m.whats||'',photo:m.photo||null})});
+    (old.requests||[]).forEach(r=>{if(r.name)DB.requests.push({name:r.name,role:r.role||'Outro',roles:rolesOf(r),whats:r.phone||r.whats||'',photo:r.photo||null})});
     DB.migrated=true;localStorage.setItem(KEY,JSON.stringify(DB));
   }
 }catch(e){}
 function ensureIds(){['members','songs','scales','events','msgs','requests','boletins'].forEach(k=>(DB[k]||[]).forEach(x=>{if(!x.id)x.id=uid()}));
  (DB.scales||[]).forEach(x=>{if(!Array.isArray(x.confirmed))x.confirmed=[];if(!Array.isArray(x.assignments))x.assignments=[];if(!Array.isArray(x.songIds))x.songIds=[];if(!x.responses||typeof x.responses!=='object')x.responses={}});
- (DB.members||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||''});
- (DB.requests||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||'';if(!x.status)x.status='pendente'});
+ (DB.members||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||'';x.roles=rolesOf(x);x.role=x.roles.join(', ')||x.role||'Outro'});
+ (DB.requests||[]).forEach(x=>{x.whats=x.whats||x.phone||'';x.phone=x.phone||x.whats||'';if(!x.status)x.status='pendente';x.roles=rolesOf(x);x.role=x.roles.join(', ')||x.role||'Outro'});
  (DB.msgs||[]).forEach(x=>{x.when=x.when||x.at||Date.now();x.at=x.at||x.when;x.from=x.from||'Equipe'})}
 if(!Array.isArray(DB.boletins))DB.boletins=[];
 ensureIds();
@@ -491,7 +543,7 @@ function enterLeader(){
  ME={role:'lider',code:DB.ministryCode,name:DB.leaderName||'Líder'};
  save();$('#entry').style.display='none';$('#app').style.display='block';renderAll();
  toast('👑 Bem-vindo, líder! Código do ministério: '+DB.ministryCode)}
-function showMemberForm(){$('#memberForm').style.display='block';$('#leaderForm').style.display='none'}
+function showMemberForm(){$('#memberForm').style.display='block';$('#leaderForm').style.display='none';renderRolePickers()}
 function requestEntry(){
   const name=$('#mName').value.trim(),code=$('#mCode').value.trim().toUpperCase();
   const whats=$('#mWhats').value.trim();
@@ -500,7 +552,9 @@ function requestEntry(){
   if(code!==DB.ministryCode)return toast('Código do ministério não confere. Peça o código ao líder.');
   if(isDuplicate(name,whats))
     return toast('⚠️ Você já tem um cadastro com este nome e número. Não é preciso se cadastrar de novo — aguarde a aprovação do líder.');
-  DB.requests.push({id:uid(),name,whats,phone:whats,role:$('#mRole').value,photo:memberPhoto,status:'pendente',at:Date.now()});save();
+  const roles=pickedRoles('pick-role-entry');
+  if(!roles.length)return toast('Marque pelo menos uma função.');
+  DB.requests.push({id:uid(),name,whats,phone:whats,role:roles.join(', '),roles,photo:memberPhoto,status:'pendente',at:Date.now()});save();
   toast('✅ Solicitação enviada! Aguarde a aprovação do líder.');
   $('#memberForm').insertAdjacentHTML('beforeend','<p class="muted" style="margin-top:10px">⏳ Aguardando o líder aprovar sua entrada.</p>');
 }
@@ -659,6 +713,7 @@ function addChurch(){
 }
 
 function renderAll(){
+  renderRolePickers();applyPermClasses();
   $('#churchName').textContent=DB.church+' • '+DB.ministry;
   $('#cfgChurch').value=DB.church;$('#cfgMinistry').value=DB.ministry;
   $('#ministryCode').textContent=DB.ministryCode;
@@ -684,7 +739,7 @@ function renderCalendar(){
   $('#bars').innerHTML=(vals.length?vals:[2,3,4,3,5,4,6]).map(v=>`<div style="height:${v/max*100}%"></div>`).join('');
 }
 /* ===== Escala melhorada: confirmação, WhatsApp, repertório, funções, conflitos, mês, duplicar ===== */
-const ROLES=['Dirigente de Culto','Mensageiro da Palavra','Vocal','Guitarra','Violão','Teclado','Bateria','Baixo','Operador de Som','Imagem e Projeção','Diácono(a)','Outro'];
+const ROLES=['Ministro(a) de Louvor','Vocal','Guitarra','Violão','Teclado','Bateria','Baixo','Dirigente de Culto','Mensageiro da Palavra','Operador de Som','Imagem e Projeção','Diácono(a)','Outro'];
 let editingScale=-1, calCursor=new Date(), calSelected='';
 const asList=v=>Array.isArray(v)?v:Object.values(v||{});
 function memberById(id){return (DB.members||[]).find(m=>m.id===id)}
@@ -693,17 +748,18 @@ function memberByName(name){const n=normName(name);return (DB.members||[]).find(
 function scaleTeam(s){
   if(Array.isArray(s.assignments)&&s.assignments.length)
     return s.assignments.map(a=>{const m=memberById(a.memberId)||memberByName(a.name)||{};
-      return {memberId:a.memberId||m.id||'',name:a.name||m.name||'',role:a.role||m.role||'',
+      return {memberId:a.memberId||m.id||'',name:a.name||m.name||'',role:a.role||rolesOf(m)[0]||'',
+        roles:rolesOf(m).length?rolesOf(m):rolesOf(a),
         whats:a.whats||m.whats||m.phone||'',photo:m.photo||a.photo||null}});
   return String(s.team||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>{
     const mm=t.match(/^(.*?)\s*\((.*?)\)\s*$/);
     const name=mm?mm[1].trim():t, role=mm?mm[2].trim():'';
     const m=memberByName(name)||{};
-    return {memberId:m.id||'',name,role:role||m.role||'',whats:m.whats||m.phone||'',photo:m.photo||null};});
+    return {memberId:m.id||'',name,role:role||rolesOf(m)[0]||'',roles:rolesOf(m),whats:m.whats||m.phone||'',photo:m.photo||null};});
 }
-function respKey(a){return a.memberId||normName(a.name)}
+function respKey(a){return (a.memberId||normName(a.name))+(a.role?'|'+a.role:'')}
 function scaleStatus(s,a){
-  const r=(s.responses||{})[respKey(a)]||(s.responses||{})[normName(a.name)];
+  const r=(s.responses||{})[respKey(a)]||(a.memberId?(s.responses||{})[a.memberId]:'')||(s.responses||{})[normName(a.name)];
   if(r==='sim')return 'sim'; if(r==='nao')return 'nao';
   if((s.confirmed||[]).some(c=>normName(c)===normName(a.name)))return 'sim';
   if(s.confirmedObj&&a.memberId&&s.confirmedObj[a.memberId]==='sim')return 'sim';
@@ -736,7 +792,8 @@ function scaleItem(s){
     const canAnswer=isLeader()||isMe(a)||!myName();
     return `<div class="assign-row">${avatarHTML(a)}
      <div class="grow"><b>${esc(a.name)}</b>
-      <div class="sub">${esc(a.role||'Equipe')}${a.whats?' • 📱 '+esc(a.whats):''}</div>
+      <div class="sub">🎯 Escalado(a) como: <b>${esc(a.role||'Equipe')}</b>${a.whats?' • 📱 '+esc(a.whats):''}</div>
+      ${(a.roles&&a.roles.length>1)?`<div class="sub">Funções: ${esc(a.roles.join(', '))}</div>`:''}
       <div class="sub">${pill}</div></div>
      <div class="acts">
       ${canAnswer?`<button class="btn" onclick="answerScale(${idx},${j},'sim')">✅ Confirmo</button>
@@ -753,9 +810,9 @@ function scaleItem(s){
    <div>${scaleSongsHTML(s)}</div>
    <div class="actions">
    <button class="btn" onclick="shareScale(${idx})">📱 Enviar escala no WhatsApp</button>
-   <button class="btn-ghost" onclick="editScale(${idx})">✏️ Editar</button>
+   ${canBuildScale()?`<button class="btn-ghost" onclick="editScale(${idx})">✏️ Editar</button>
    <button class="btn-ghost" onclick="dupScale(${idx})">🔁 Duplicar</button>
-   <button class="btn-danger" onclick="delScale(${idx})">Excluir</button></div></div>`;
+   <button class="btn-danger" onclick="delScale(${idx})">Excluir</button>`:''}</div></div>`;
 }
 function renderScales(){
   $('#scaleList').innerHTML=DB.scales.map(scaleItem).join('')||'<p class="muted">Nenhuma escala. Adicione a primeira abaixo.</p>';
@@ -829,7 +886,10 @@ function waScalePerson(i,j){
   window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(scaleText(s,a)),'_blank');
 }
 /* ---- montar / editar escala ---- */
+function guardScale(){if(canBuildScale())return true;
+  toast('👀 Suas funções não montam escala. Você pode visualizar tudo e confirmar presença.');return false}
 function openScaleForm(){
+  if(!guardScale())return;
   editingScale=-1;$('#scaleFormTitle').textContent='Nova escala';
   ['sTitle','sTeam','sSongs','sSongSearch'].forEach(id=>$('#'+id).value='');
   $('#sDate').value='';$('#sTime').value='19:00';$('#sPlace').value='Salão Principal';
@@ -839,12 +899,13 @@ function openScaleForm(){
 }
 function closeScaleForm(){$('#scaleForm').style.display='none';editingScale=-1}
 function editScale(i){
+  if(!guardScale())return;
   const s=DB.scales[i];if(!s)return;editingScale=i;
   $('#scaleFormTitle').textContent='Editar escala: '+s.title;
   $('#sTitle').value=s.title||'';$('#sDate').value=s.date||'';
   $('#sTime').value=s.time||'19:00';$('#sPlace').value=s.place||'';
   const team=scaleTeam(s);
-  const pickedIds=team.map(a=>a.memberId).filter(Boolean);
+  const pickedIds=team.filter(a=>a.memberId).map(a=>a.memberId+'|'+(a.role||''));
   const extra=team.filter(a=>!a.memberId).map(a=>a.name+(a.role?' ('+a.role+')':''));
   $('#sTeam').value=extra.join(', ');
   $('#sSongs').value=s.songs||'';$('#sSongSearch').value='';
@@ -856,12 +917,13 @@ function renderScalePicks(pickedMembers,pickedSongs){
   const curM=pickedMembers||[...document.querySelectorAll('.pick-member:checked')].map(x=>x.value);
   const curS=pickedSongs||[...document.querySelectorAll('.pick-song:checked')].map(x=>x.value);
   const byRole={};
-  (DB.members||[]).forEach(m=>{const r=m.role||'Outro';(byRole[r]=byRole[r]||[]).push(m)});
+  (DB.members||[]).forEach(m=>{const rs=rolesOf(m).length?rolesOf(m):['Outro'];
+    rs.forEach(r=>{(byRole[r]=byRole[r]||[]).push(m)})});
   const roles=[...ROLES.filter(r=>byRole[r]),...Object.keys(byRole).filter(r=>!ROLES.includes(r))];
-  $('#sTeamPick').innerHTML=roles.length?roles.map(r=>`<h4>${esc(r)}</h4>`+
+  $('#sTeamPick').innerHTML=roles.length?roles.map(r=>`<h4>${esc(r)}${MUSICAL_ROLES.includes(r)?' 🎵':''}</h4>`+
     byRole[r].map(m=>`<label class="pick-item" style="text-transform:none;letter-spacing:0;margin:0">
-      <input type="checkbox" class="pick-member" value="${esc(m.id)}" ${curM.includes(m.id)?'checked':''}>
-      ${avatarHTML(m)}<span class="grow">${esc(m.name)}<div class="sub">${esc(m.role||'')}${m.whats?' • 📱 '+esc(m.whats):''}</div></span></label>`).join('')
+      <input type="checkbox" class="pick-member" value="${esc(m.id+'|'+r)}" ${curM.includes(m.id+'|'+r)?'checked':''}>
+      ${avatarHTML(m)}<span class="grow">${esc(m.name)}<div class="sub">Escalar como ${esc(r)} • Funções: ${esc(rolesText(m))}${m.whats?' • 📱 '+esc(m.whats):''}</div></span></label>`).join('')
     ).join(''):'<p class="muted">Nenhum membro cadastrado ainda. Cadastre na aba Equipe ou use o texto abaixo.</p>';
   const q=normName($('#sSongSearch')?.value||'');
   const songs=(DB.songs||[]).filter(x=>!q||normName(x.name).includes(q));
@@ -894,16 +956,17 @@ function scaleConflicts(data,ignoreIdx){
   return [...new Set(warnings)];
 }
 function addScale(){
+  if(!guardScale())return;
   const title=$('#sTitle').value.trim();if(!title)return toast('Informe o evento.');
   const picked=[...document.querySelectorAll('.pick-member:checked')].map(x=>x.value);
-  const assignments=picked.map(id=>{const m=memberById(id);return m?
-    {memberId:m.id,name:m.name,role:m.role||'',whats:m.whats||m.phone||''}:null}).filter(Boolean);
+  const assignments=picked.map(v=>{const [id,role]=v.split('|');const m=memberById(id);return m?
+    {memberId:m.id,name:m.name,role:role||rolesOf(m)[0]||'',roles:rolesOf(m),whats:m.whats||m.phone||''}:null}).filter(Boolean);
   String($('#sTeam').value||'').split(',').map(t=>t.trim()).filter(Boolean).forEach(t=>{
     const mm=t.match(/^(.*?)\s*\((.*?)\)\s*$/);
     const name=mm?mm[1].trim():t;
     if(!assignments.some(a=>normName(a.name)===normName(name))){
       const m=memberByName(name);
-      assignments.push({memberId:m?.id||'',name,role:mm?mm[2].trim():(m?.role||''),whats:m?.whats||m?.phone||''});}
+      assignments.push({memberId:m?.id||'',name,role:mm?mm[2].trim():(rolesOf(m)[0]||''),roles:rolesOf(m),whats:m?.whats||m?.phone||''});}
   });
   const songIds=[...document.querySelectorAll('.pick-song:checked')].map(x=>x.value);
   const data={title,date:$('#sDate').value,time:$('#sTime').value,
@@ -925,6 +988,7 @@ function addScale(){
   closeScaleForm();save();renderAll();toast('✅ Escala salva e sincronizada!');
 }
 function dupScale(i){
+  if(!guardScale())return;
   const s=DB.scales[i];if(!s)return;
   const base=s.date?new Date(s.date+'T12:00'):new Date();
   base.setDate(base.getDate()+7);
@@ -940,7 +1004,7 @@ function dupScale(i){
   DB.scales.sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
   save();renderAll();toast('🔁 Escala duplicada para '+fmtDate(date)+'! Confirmações zeradas.');
 }
-function delScale(i){if(confirm('Excluir esta escala?')){DB.scales.splice(i,1);save();renderAll()}}
+function delScale(i){if(!guardScale())return;if(confirm('Excluir esta escala?')){DB.scales.splice(i,1);save();renderAll()}}
 
 function renderSongs(){
   const q=($('#songSearch').value||'').toLowerCase();
@@ -1034,24 +1098,45 @@ function renderMembers(){
   const pend=DB.requests.map((r,i)=>({r,i})).filter(({r})=>(r.status||'pendente')==='pendente');
   $('#requestList').innerHTML=pend.length?'<h3>Solicitações de entrada</h3>'+pend.map(({r,i})=>
    `<div class="item">${avatarHTML(r)}<div class="grow"><b>${esc(r.name)}</b>
-    <div class="muted">${esc(r.role)} • ${esc(r.whats)}</div></div>
+    <div class="muted">Funções: ${esc(rolesText(r))} • ${esc(r.whats)}</div>
+    <div class="muted">${isMusician(r)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div></div>
     <button class="btn" onclick="approve(${i})">Aprovar</button>
     <button class="btn-danger" onclick="reject(${i})">Recusar</button></div>`).join(''):'';
   $('#memberList').innerHTML='<h3 style="margin-top:14px">Membros</h3>'+DB.members.map((m,i)=>
    `<div class="item">${avatarHTML(m)}<div class="grow"><b>${esc(m.name)}</b>
-    <div class="muted">${esc(m.role)}${m.whats?' • '+esc(m.whats):''}</div></div>
+    <div class="muted">Funções: ${esc(rolesText(m))}${m.whats?' • '+esc(m.whats):''}</div>
+    <div class="muted">${isMusician(m)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div></div>
     <span class="pill ok">✓ Equipe</span>
+    <button class="btn-ghost" onclick="editMember(${i})">✏️ Editar</button>
     <button class="btn-ghost" onclick="setMemberPhoto(${i})">📷 Foto</button>
     <button class="btn-danger" onclick="delMember(${i})">Excluir</button></div>`).join('');
 }
 function approve(i){const r=DB.requests[i];if(!r)return;r.status='aprovado';
  if(!DB.members.some(m=>normPhone(m.whats||m.phone)===normPhone(r.whats||r.phone)&&normPhone(r.whats||r.phone)))
-   DB.members.push({id:uid(),name:r.name,role:r.role,whats:r.whats||r.phone||'',phone:r.phone||r.whats||'',photo:r.photo||null});
+   DB.members.push({id:uid(),name:r.name,role:rolesText(r),roles:rolesOf(r),whats:r.whats||r.phone||'',phone:r.phone||r.whats||'',photo:r.photo||null});
  save();renderAll();toast('✅ '+r.name+' entrou para a equipe!')}
 function reject(i){if(DB.requests[i])DB.requests[i].status='recusado';save();renderAll()}
+let editingMember=-1;
+function openMemberAdd(){editingMember=-1;$('#mbName').value='';$('#mbWhats').value='';
+  $('#mbRoles').innerHTML=rolePickerHTML('pick-role-member',['Vocal']);
+  $('#memberAdd').style.display='block';$('#memberAdd').scrollIntoView({behavior:'smooth'})}
+function editMember(i){const m=DB.members[i];if(!m)return;editingMember=i;
+  $('#mbName').value=m.name||'';$('#mbWhats').value=m.whats||m.phone||'';
+  $('#mbRoles').innerHTML=rolePickerHTML('pick-role-member',rolesOf(m));
+  $('#memberAdd').style.display='block';$('#memberAdd').scrollIntoView({behavior:'smooth'});
+  toast('✏️ Editando funções de '+m.name)}
+function cancelEditMember(){editingMember=-1;$('#memberAdd').style.display='none'}
 function addMember(){const name=$('#mbName').value.trim();if(!name)return toast('Informe o nome.');
-  if(isDuplicate(name,$('#mbWhats').value.trim()))return toast('⚠️ Este membro já está cadastrado com este nome e número.');
-  DB.members.push({id:uid(),name,role:$('#mbRole').value,whats:$('#mbWhats').value.trim(),phone:$('#mbWhats').value.trim()});save();renderAll();toast('✅ Membro adicionado!')}
+  const roles=pickedRoles('pick-role-member');
+  if(!roles.length)return toast('Marque pelo menos uma função.');
+  const whats=$('#mbWhats').value.trim();
+  if(editingMember>=0&&DB.members[editingMember]){
+    Object.assign(DB.members[editingMember],{name,role:roles.join(', '),roles,whats,phone:whats});
+    editingMember=-1;$('#memberAdd').style.display='none';save();renderAll();
+    return toast('✅ Funções de '+name+' atualizadas: '+roles.join(', '))}
+  if(isDuplicate(name,whats))return toast('⚠️ Este membro já está cadastrado com este nome e número.');
+  DB.members.push({id:uid(),name,role:roles.join(', '),roles,whats,phone:whats});
+  $('#memberAdd').style.display='none';save();renderAll();toast('✅ Membro adicionado com as funções: '+roles.join(', '))}
 function delMember(i){if(confirm('Excluir este membro?')){DB.members.splice(i,1);save();renderAll()}}
 function copyCode(){navigator.clipboard?.writeText(DB.ministryCode);toast('📋 Código copiado: '+DB.ministryCode)}
 function shareCode(){window.open('https://wa.me/?text='+encodeURIComponent('🎵 Entre para a equipe de louvor no AdoraWeb! Código do ministério: '+DB.ministryCode),'_blank')}
@@ -1092,14 +1177,14 @@ function renderReports(){
    DB.members.map(m=>{
      const n=DB.scales.filter(s=>scaleTeam(s).some(a=>normName(a.name)===normName(m.name)&&scaleStatus(s,a)==='sim')).length;
      return `<div class="item">${avatarHTML(m)}<div class="grow"><b>${esc(m.name)}</b>
-      <div class="muted">${esc(m.role)}</div></div><span class="pill">${n} confirmação(ões)</span></div>`}).join('');
+      <div class="muted">${esc(rolesText(m))}</div></div><span class="pill">${n} confirmação(ões)</span></div>`}).join('');
 }
 function saveCfg(){DB.church=$('#cfgChurch').value.trim()||DB.church;DB.ministry=$('#cfgMinistry').value.trim()||DB.ministry;save();renderAll();toast('✅ Ajustes salvos!')}
 function exportData(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(DB,null,2)],{type:'application/json'}));
   a.download='adoraweb-dados.json';a.click();toast('⬇ Dados exportados.')}
 function wipe(){if(confirm('Apagar todos os dados e voltar ao exemplo?')){DB=structuredClone(seed);save();renderAll();toast('Dados apagados.')}}
-save();
+renderRolePickers();save();
 </script>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1128,7 +1213,7 @@ const FIREBASE_CONFIG = {
   function toCloud(d){
     const o={ministry:d.ministry||'',church:d.church||'',ministryCode:d.ministryCode,leaderName:d.leaderName||'',
       members:{},songs:{},schedules:{},messages:{},requests:{},events:{},boletins:{},boletinsSeeded:!!d.boletinsSeeded,unavail:{},integrations:d.integrations||{}};
-    (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:m.role,phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null});
+    (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:rolesText(m),roles:rolesOf(m),phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null});
     (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.lyrics||'',chords:x.chords||'',link:x.link||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||''});
     (d.scales||[]).forEach(x=>o.schedules[x.id]={id:x.id,title:x.title,date:x.date||'',time:x.time||'',place:x.place||'',
       team:x.team||'',songs:x.songs||'',
@@ -1137,7 +1222,7 @@ const FIREBASE_CONFIG = {
       confirmedNames:x.confirmed||[],confirmed:x.confirmedObj||{},published:true,notes:x.notes||''});
     (Array.isArray(d.unavail)?d.unavail:[]).forEach((x,i)=>{if(x)o.unavail[x.id||('u'+i)]=x});
     (d.msgs||[]).forEach(x=>o.messages[x.id]={id:x.id,from:x.from||'Equipe',text:x.text||'',at:x.at||x.when||Date.now(),when:x.when||x.at||Date.now()});
-    (d.requests||[]).forEach(x=>o.requests[x.id]={id:x.id,name:x.name,phone:x.phone||x.whats||'',whats:x.whats||x.phone||'',role:x.role,photo:x.photo||null,status:x.status||'pendente',at:x.at||Date.now()});
+    (d.requests||[]).forEach(x=>o.requests[x.id]={id:x.id,name:x.name,phone:x.phone||x.whats||'',whats:x.whats||x.phone||'',role:rolesText(x),roles:rolesOf(x),photo:x.photo||null,status:x.status||'pendente',at:x.at||Date.now()});
     (d.events||[]).forEach(x=>o.events[x.id]={id:x.id,title:x.title,date:x.date||'',info:x.info||''});
     (d.boletins||[]).forEach(x=>o.boletins[x.id]={id:x.id,title:x.title||'',date:x.date||'',time:x.time||'',
       verse:x.verse||'',direcao:x.direcao||'',mensagem:x.mensagem||'',ministracao:x.ministracao||'',
@@ -1146,7 +1231,7 @@ const FIREBASE_CONFIG = {
   }
   function fromCloud(v){
     const list=k=>Object.keys(v[k]||{}).sort().map(id=>({id,...v[k][id]}));
-    const members=list('members').map(m=>({...m,whats:m.whats||m.phone||'',phone:m.phone||m.whats||''}));
+    const members=list('members').map(m=>({...m,roles:rolesOf(m),role:rolesText(m),whats:m.whats||m.phone||'',phone:m.phone||m.whats||''}));
     const songs=list('songs').map(x=>({...x,name:x.name||x.title||'',lyrics:x.lyrics&&x.lyrics!==x.chords?x.lyrics:'',chords:x.chords||x.lyrics||'',cat:x.cat||x.folder||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||'',link:x.link||'',artist:x.artist||''}));
     const mName=id=>members.find(m=>m.id===id)?.name||'';
     const sName=id=>songs.find(x=>x.id===id)?.name||'';
@@ -1161,7 +1246,7 @@ const FIREBASE_CONFIG = {
     return {church:v.church||DB.church||'',ministry:v.ministry||'',ministryCode:v.ministryCode,
       leaderName:v.leaderName||DB.leaderName||'',members,songs,scales,
       msgs:list('messages').map(x=>({...x,when:x.when||x.at})).sort((a,b)=>(a.at||0)-(b.at||0)),
-      requests:list('requests').map(x=>({...x,whats:x.whats||x.phone||'',phone:x.phone||x.whats||'',status:x.status||'pendente'})),
+      requests:list('requests').map(x=>({...x,roles:rolesOf(x),role:rolesText(x),whats:x.whats||x.phone||'',phone:x.phone||x.whats||'',status:x.status||'pendente'})),
       events:list('events'),
       boletins:(()=>{const bl=list('boletins').map(x=>({...x,items:Array.isArray(x.items)?x.items:Object.values(x.items||{})}));
         return bl.length||v.boletinsSeeded?bl:structuredClone(seed.boletins)})(),
@@ -1184,8 +1269,7 @@ const FIREBASE_CONFIG = {
   };
   function showApp(){
     $('#entry').style.display='none';$('#app').style.display='block';
-    document.body.classList.toggle('membro',ME?.role==='membro');
-    renderAll();
+    renderAll();applyPermClasses();
   }
   function esperaLider(){
     if(!$('#espera')){
@@ -1262,10 +1346,12 @@ const FIREBASE_CONFIG = {
       const dup=existing.some(m=>{const mp=normPhone(m.phone||m.whats);
         return mp&&mp===ph||(normName(m.name)===n&&mp&&mp===ph)});
       if(dup)return toast('⚠️ Você já tem um cadastro com este número de celular neste ministério. Não é preciso se cadastrar de novo — aguarde a aprovação do líder.');
+      const roles=pickedRoles('pick-role-entry');
+      if(!roles.length)return toast('Marque pelo menos uma função.');
       const id=uid();
-      await refOf(code).child('requests/'+id).set({id,name,phone:whats,whats,role:$('#mRole').value,
+      await refOf(code).child('requests/'+id).set({id,name,phone:whats,whats,role:roles.join(', '),roles,
         photo:memberPhoto,status:'pendente',at:Date.now()});
-      ME={role:'membro',code,name,reqId:id};
+      ME={role:'membro',code,name,reqId:id,roles,memberRole:roles.join(', ')};
       localStorage.setItem(SES,JSON.stringify(ME));
       toast('✅ Solicitação enviada! Aguarde a aprovação do líder.');
       waitApproval();
