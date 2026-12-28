@@ -39,6 +39,19 @@ label{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase
 .item:last-child{border-bottom:0}
 .avatar{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,var(--purple2),var(--gold2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;flex:none}
 .item .grow{flex:1;min-width:0}.item b{font-size:15px}
+/* ===== Equipe: cartão em linhas horizontais, botões embaixo ===== */
+.member-card{padding:14px 0;border-bottom:1px solid var(--line)}
+.member-card:last-child{border-bottom:0}
+.member-card .head{display:flex;gap:12px;align-items:center;min-width:0}
+.member-card .head .avatar{flex:none}
+.member-card .head h3{font-size:16px;line-height:1.35;margin:0;min-width:0;overflow-wrap:break-word}
+.member-card .line{font-size:13.5px;color:var(--muted);line-height:1.55;margin-top:6px;overflow-wrap:break-word}
+.member-card .line b{color:var(--ink)}
+.member-card .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}
+.member-card .badges .pill{white-space:nowrap}
+.member-card .actions{display:flex;gap:8px;margin-top:12px}
+.member-card .actions button{flex:1 1 0;min-width:0;padding:11px 6px;white-space:nowrap}
+
 nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 2px calc(8px + env(safe-area-inset-bottom));z-index:50;box-shadow:0 -6px 24px rgba(46,16,101,.12)}
 nav button{background:none;color:var(--muted);font-size:10.5px;padding:6px 4px;border-radius:12px;flex:1}
 nav button .ic{display:block;font-size:21px}
@@ -1097,19 +1110,28 @@ function viewSong(i,steps=0,tab){
 function renderMembers(){
   const pend=DB.requests.map((r,i)=>({r,i})).filter(({r})=>(r.status||'pendente')==='pendente');
   $('#requestList').innerHTML=pend.length?'<h3>Solicitações de entrada</h3>'+pend.map(({r,i})=>
-   `<div class="item">${avatarHTML(r)}<div class="grow"><b>${esc(r.name)}</b>
-    <div class="muted">Funções: ${esc(rolesText(r))} • ${esc(r.whats)}</div>
-    <div class="muted">${isMusician(r)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div></div>
-    <button class="btn" onclick="approve(${i})">Aprovar</button>
-    <button class="btn-danger" onclick="reject(${i})">Recusar</button></div>`).join(''):'';
+   `<div class="member-card">
+     <div class="head">${avatarHTML(r)}<h3>${esc(r.name)}</h3></div>
+     <div class="line"><b>Funções:</b> ${esc(rolesText(r))}</div>
+     ${r.whats?`<div class="line">📱 ${esc(r.whats)}</div>`:''}
+     <div class="badges"><span class="pill gold">⏳ Aguardando aprovação</span>${isMusician(r)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div>
+     <div class="actions">
+      <button class="btn" onclick="approve(${i})">✅ Aprovar</button>
+      <button class="btn-danger" onclick="reject(${i})">Recusar</button>
+     </div>
+    </div>`).join(''):'';
   $('#memberList').innerHTML='<h3 style="margin-top:14px">Membros</h3>'+DB.members.map((m,i)=>
-   `<div class="item">${avatarHTML(m)}<div class="grow"><b>${esc(m.name)}</b>
-    <div class="muted">Funções: ${esc(rolesText(m))}${m.whats?' • '+esc(m.whats):''}</div>
-    <div class="muted">${isMusician(m)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div></div>
-    <span class="pill ok">✓ Equipe</span>
-    <button class="btn-ghost" onclick="editMember(${i})">✏️ Editar</button>
-    <button class="btn-ghost" onclick="setMemberPhoto(${i})">📷 Foto</button>
-    <button class="btn-danger" onclick="delMember(${i})">Excluir</button></div>`).join('');
+   `<div class="member-card">
+     <div class="head">${avatarHTML(m)}<h3>${esc(m.name)}</h3></div>
+     <div class="line"><b>Funções:</b> ${esc(rolesText(m))}</div>
+     ${m.whats?`<div class="line">📱 ${esc(m.whats)}</div>`:''}
+     <div class="badges"><span class="pill ok">✓ Equipe</span>${isMusician(m)?'<span class="pill ok">🎵 Pode montar escala</span>':'<span class="pill wait">👀 Só visualiza escala</span>'}</div>
+     <div class="actions">
+      <button class="btn-ghost" onclick="editMember(${i})">✏️ Editar</button>
+      <button class="btn-ghost" onclick="setMemberPhoto(${i})">📷 Foto</button>
+      <button class="btn-danger" onclick="delMember(${i})">Excluir</button>
+     </div>
+    </div>`).join('');
 }
 function approve(i){const r=DB.requests[i];if(!r)return;r.status='aprovado';
  if(!DB.members.some(m=>normPhone(m.whats||m.phone)===normPhone(r.whats||r.phone)&&normPhone(r.whats||r.phone)))
@@ -1144,13 +1166,19 @@ function newCode(){toast('🔑 No modo online o código do ministério é fixo.'
 
 function renderAgenda(){
   $('#agendaList').innerHTML=DB.scales.map(s=>
-   `<div class="item"><div class="avatar">⛪</div><div class="grow"><b>${esc(s.title)}</b>
-    <div class="muted">${fmtDate(s.date)} • ${esc(s.time)} • ${esc(s.place)}</div></div>
-    <button class="btn" onclick="go('escala')">Ver escala</button></div>`).join('')||'<p class="muted">Nenhum culto ou ensaio agendado.</p>';
+   `<div class="member-card">
+     <div class="head"><div class="avatar">⛪</div><h3>${esc(s.title)}</h3></div>
+     <div class="line">📅 ${fmtDate(s.date)} • 🕐 ${esc(s.time)}</div>
+     <div class="line">📍 ${esc(s.place)}</div>
+     <div class="actions"><button class="btn" onclick="go('escala')">Ver escala</button></div>
+    </div>`).join('')||'<p class="muted">Nenhum culto ou ensaio agendado.</p>';
   $('#eventList').innerHTML=DB.events.map((e,i)=>
-   `<div class="item"><div class="avatar">🎉</div><div class="grow"><b>${esc(e.title)}</b>
-    <div class="muted">${fmtDate(e.date)} • ${esc(e.info)}</div></div>
-    <button class="btn-danger" onclick="delEvent(${i})">Excluir</button></div>`).join('')||'<p class="muted">Nenhum evento planejado.</p>';
+   `<div class="member-card">
+     <div class="head"><div class="avatar">🎉</div><h3>${esc(e.title)}</h3></div>
+     <div class="line">📅 ${fmtDate(e.date)}</div>
+     ${e.info?`<div class="line">${esc(e.info)}</div>`:''}
+     <div class="actions"><button class="btn-danger" onclick="delEvent(${i})">Excluir</button></div>
+    </div>`).join('')||'<p class="muted">Nenhum evento planejado.</p>';
 }
 function addEvent(){const title=$('#eTitle').value.trim();if(!title)return toast('Informe o evento.');
   DB.events.push({id:uid(),title,date:$('#eDate').value,info:$('#eInfo').value});save();renderAll();toast('✅ Evento salvo!')}
@@ -1176,8 +1204,11 @@ function renderReports(){
     </div>`+
    DB.members.map(m=>{
      const n=DB.scales.filter(s=>scaleTeam(s).some(a=>normName(a.name)===normName(m.name)&&scaleStatus(s,a)==='sim')).length;
-     return `<div class="item">${avatarHTML(m)}<div class="grow"><b>${esc(m.name)}</b>
-      <div class="muted">${esc(rolesText(m))}</div></div><span class="pill">${n} confirmação(ões)</span></div>`}).join('');
+     return `<div class="member-card">
+      <div class="head">${avatarHTML(m)}<h3>${esc(m.name)}</h3></div>
+      <div class="line"><b>Funções:</b> ${esc(rolesText(m))}</div>
+      <div class="badges"><span class="pill">✅ ${n} confirmação(ões)</span></div>
+     </div>`}).join('');
 }
 function saveCfg(){DB.church=$('#cfgChurch').value.trim()||DB.church;DB.ministry=$('#cfgMinistry').value.trim()||DB.ministry;save();renderAll();toast('✅ Ajustes salvos!')}
 function exportData(){
