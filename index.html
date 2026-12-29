@@ -828,7 +828,9 @@ function bolCard(b,i){
     <div class="bol-foot">AdoraWeb • Souza Tecnologia</div>
    </div>
    <div class="bol-actions">
-    <button class="btn" onclick="shareBoletim(${i})">WhatsApp</button>
+    <button class="btn" onclick="shareBoletimImage(${i})">📷 Enviar como imagem</button>
+    <button class="btn-ghost" onclick="downloadBoletimImage(${i})">🖼️ Baixar JPG</button>
+    <button class="btn-ghost" onclick="shareBoletim(${i})">WhatsApp (texto)</button>
     <button class="btn-ghost" onclick="printBoletim(${i})">🖨️ Imprimir / PDF</button>
     <button class="btn-ghost" onclick="editBoletim(${i})">✏️ Editar</button>
     <button class="btn-danger" onclick="delBoletim(${i})">Excluir</button>
@@ -1650,6 +1652,98 @@ function ytSearchInside(q){
   $('#ytSearch').value=q;
   $('#ytSearch').scrollIntoView({behavior:'smooth',block:'center'});
   ytSearchGo();
+}
+
+/* ===== Ordem de culto como imagem JPG (igual à tela) ===== */
+function boletimCanvas(b){
+  const W=1080,pad=90;
+  const meta=[['Direção',b.direcao],['Mensagem',b.mensagem],['Ministração',b.ministracao],
+    ['Back',b.back],['Leitura Bíblica alternada',b.leitura]].filter(([,v])=>v);
+  const items=b.items||[];
+  // mede a altura
+  const cv=document.createElement('canvas');const ctx=cv.getContext('2d');
+  const wrap=(text,font,maxw)=>{
+    ctx.font=font;const words=String(text).split(/\s+/);const lines=[];let cur='';
+    for(const w of words){const t=(cur+' '+w).trim();
+      if(ctx.measureText(t).width<=maxw)cur=t;else{if(cur)lines.push(cur);cur=w}}
+    if(cur)lines.push(cur);return lines;
+  };
+  const churchLines=wrap(DB.church||'Igreja','bold 64px Georgia,serif',W-pad*2);
+  const verseLines=wrap('“'+(b.verse||BOL_VERSE)+'”','italic 40px Georgia,serif',W-pad*2-40);
+  const metaLines=meta.map(([k,v])=>wrap(k+': '+v,'44px Georgia,serif',W-pad*2));
+  const itemLines=items.map(it=>wrap(it,'44px Georgia,serif',W-pad*2-60));
+  let H=70+churchLines.length*78+64+verseLines.length*56+90+110+50
+    +metaLines.reduce((a,l)=>a+l.length*62+8,0)+90
+    +itemLines.reduce((a,l)=>a+l.length*60+26,0)+110;
+  cv.width=W;cv.height=H;
+  const c=cv.getContext('2d');
+  c.fillStyle='#fffdf5';c.fillRect(0,0,W,H);
+  c.strokeStyle='#c9a227';c.lineWidth=5;c.strokeRect(26,26,W-52,H-52);
+  c.lineWidth=2;c.strokeRect(42,42,W-84,H-84);
+  const center=(text,y,font,color)=>{
+    c.font=font;c.fillStyle=color;c.textAlign='center';c.fillText(text,W/2,y);c.textAlign='left';
+  };
+  let y=118;
+  churchLines.forEach(l=>{center(l,y,'bold 64px Georgia,serif','#3b1478');y+=78});
+  y+=6;center('D I R E Ç Ã O   D E   C U L T O',y,'bold 38px Georgia,serif','#b8860b');y+=66;
+  verseLines.forEach(l=>{center(l,y,'italic 40px Georgia,serif','#5a5348');y+=56});
+  y+=16;center('✦   ✦   ✦',y,'40px Georgia,serif','#c9a227');y+=44;
+  c.strokeStyle='#5b21b6';c.lineWidth=5;c.beginPath();c.moveTo(pad,y);c.lineTo(W-pad,y);c.stroke();y+=86;
+  const hora=b.time?String(b.time).replace(/^(\d{1,2}):(\d{2})$/,'$1:$2h'):'';
+  center(b.title+(hora?' – '+hora:''),y,'bold 58px Georgia,serif','#1e1b3a');y+=58;
+  if(b.date){center(fmtDate(b.date),y,'40px Georgia,serif','#8a8272');y+=34}
+  y+=26;c.strokeStyle='#e8dfc8';c.lineWidth=2;c.beginPath();c.moveTo(pad,y);c.lineTo(W-pad,y);c.stroke();y+=70;
+  meta.forEach(([k,v],idx)=>{
+    metaLines[idx].forEach((l,li)=>{
+      if(li===0){
+        c.font='bold 44px Georgia,serif';c.fillStyle='#3b1478';
+        c.fillText(k+':',pad,y);
+        const kw=c.measureText(k+': ').width;
+        c.font='44px Georgia,serif';c.fillStyle='#1e1b3a';
+        c.fillText(l.slice(k.length+2),pad+kw,y);
+      }else{c.font='44px Georgia,serif';c.fillStyle='#1e1b3a';c.fillText(l,pad,y)}
+      y+=62;
+    });
+    y+=8;
+  });
+  y+=14;c.strokeStyle='#e8dfc8';c.beginPath();c.moveTo(pad,y);c.lineTo(W-pad,y);c.stroke();y+=76;
+  center('O R D E M   D O   C U L T O',y,'bold 38px Georgia,serif','#b8860b');y+=70;
+  items.forEach((it,idx)=>{
+    itemLines[idx].forEach((l,li)=>{
+      if(li===0){c.font='bold 44px Georgia,serif';c.fillStyle='#c9a227';c.fillText('*',pad,y)}
+      c.font='44px Georgia,serif';c.fillStyle='#1e1b3a';c.fillText(l,pad+52,y);y+=60;
+    });
+    y+=10;c.strokeStyle='#efe8d2';c.lineWidth=2;c.setLineDash([2,6]);
+    c.beginPath();c.moveTo(pad,y);c.lineTo(W-pad,y);c.stroke();c.setLineDash([]);y+=34;
+  });
+  center('AdoraWeb • Souza Tecnologia',H-64,'36px Georgia,serif','#b8860b');
+  return cv;
+}
+function boletimBlob(i){
+  return new Promise(res=>boletimCanvas(DB.boletins[i]).toBlob(res,'image/jpeg',0.92));
+}
+async function downloadBoletimImage(i){
+  const blob=await boletimBlob(i);
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='ordem-de-culto.jpg';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  toast('🖼️ Imagem da ordem de culto baixada!');
+}
+async function shareBoletimImage(i){
+  const b=DB.boletins[i];
+  const blob=await boletimBlob(i);
+  const file=new File([blob],'ordem-de-culto.jpg',{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){
+    try{
+      await navigator.share({files:[file],
+        title:'Ordem de Culto — '+(b.title||''),
+        text:'📋 Ordem de Culto — '+(DB.church||'')+' • '+(b.title||'')+(b.date?' • '+fmtDate(b.date):'')});
+      return;
+    }catch(e){if(e&&e.name==='AbortError')return}
+  }
+  await downloadBoletimImage(i);
+  toast('Imagem baixada — agora é só anexar no WhatsApp. 📷');
 }
 function renderAll(){
   renderRolePickers();applyPermClasses();
