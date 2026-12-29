@@ -279,6 +279,12 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
   <div id="songList" style="margin-top:8px"></div>
   <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('songForm')">＋ Adicionar música</button>
   <div id="songForm" style="display:none">
+   <div style="border:2px dashed var(--gold,#c9a227);border-radius:12px;padding:12px;margin:10px 0">
+    <label>✨ Adicionar automático pelo YouTube</label>
+    <input id="soAutoLink" type="url" placeholder="Cole o link do YouTube da música…">
+    <button class="btn-gold" style="width:100%;margin-top:8px" onclick="autoFillSong()">✨ Buscar nome, letra e playback</button>
+    <p class="muted" id="soAutoStatus" style="margin:8px 0 0">Cole o link e toque no botão: o app preenche nome, artista, vídeo, letra e o link do playback. Depois é só conferir e salvar.</p>
+   </div>
    <label>Nome da música *</label><input id="soName" placeholder="Ex.: Bondade de Deus">
    <label>Artista / Ministério</label><input id="soArtist" placeholder="Ex.: Isaias Saad">
    <div class="row"><div style="flex:1"><label>Tom</label><input id="soKey" placeholder="G"></div>
@@ -286,6 +292,7 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
    <div style="flex:1"><label>Categoria</label><select id="soCat"><option>Adoração</option><option>Louvor</option><option>Celebração</option><option>Ceia</option></select></div></div>
    <label>🎬 Link do vídeo da música (YouTube, Vimeo ou .mp4)</label><input id="soVideo" type="url" placeholder="https://youtube.com/watch?v=...">
    <label>🎧 Link do áudio (.mp3, .m4a… ou Spotify)</label><input id="soAudio" type="url" placeholder="https://.../musica.mp3">
+   <label>🎧 Link do playback (YouTube ou .mp3)</label><input id="soPlayback" type="url" placeholder="Link do playback da música">
    <label>🎸 Link da cifra</label><input id="soCifraLink" type="url" placeholder="https://www.cifraclub.com.br/...">
    <label>🔗 Link da música (página)</label><input id="soLink" type="url" placeholder="https://...">
    <label>📝 Letra</label><textarea id="soLyrics" rows="5" placeholder="Cole a letra da música…"></textarea>
@@ -1052,7 +1059,7 @@ function renderSongs(){
    `<div class="scale-card"><div class="head"><div class="avatar">🎵</div><h3>${esc(s.name)}</h3></div>
     ${s.artist?`<div class="line">🎤 ${esc(s.artist)}</div>`:''}
     <div class="line">Tom: ${esc(s.key||'—')} • ${s.bpm||'—'} BPM • ${esc(s.cat||'')}</div>
-    <div class="line">${[s.video?'🎬 Vídeo':'',s.audio?'🎧 Áudio':'',s.chords?'🎸 Cifra':'',s.lyrics?'📝 Letra':''].filter(Boolean).join(' • ')}</div>
+    <div class="line">${[s.video?'🎬 Vídeo':'',s.playback?'🎧 Playback':'',s.audio?'🎧 Áudio':'',s.chords?'🎸 Cifra':'',s.lyrics?'📝 Letra':''].filter(Boolean).join(' • ')}</div>
     <div class="actions"><button class="btn" onclick="viewSong(${i})">▶ Abrir</button>
     <button class="btn-ghost" onclick="editSong(${i})">✏️ Editar</button>
     <button class="btn-danger" onclick="delSong(${i})">Excluir</button></div></div>`).join('')
@@ -1060,21 +1067,59 @@ function renderSongs(){
 }
 let editingSong=-1;
 function clearSongForm(){editingSong=-1;
-  ['soName','soArtist','soKey','soBpm','soVideo','soAudio','soCifraLink','soLink','soLyrics','soChords']
+  ['soName','soArtist','soKey','soBpm','soVideo','soAudio','soPlayback','soCifraLink','soLink','soLyrics','soChords','soAutoLink']
    .forEach(id=>{const el=$('#'+id);if(el)el.value=''});}
 function editSong(i){const s=DB.songs[i];if(!s)return;editingSong=i;
   $('#songForm').style.display='block';
   $('#soName').value=s.name||'';$('#soArtist').value=s.artist||'';$('#soKey').value=s.key||'';
   $('#soBpm').value=s.bpm||'';$('#soCat').value=s.cat||'Adoração';
-  $('#soVideo').value=s.video||'';$('#soAudio').value=s.audio||'';
+  $('#soVideo').value=s.video||'';$('#soAudio').value=s.audio||'';$('#soPlayback').value=s.playback||'';
   $('#soCifraLink').value=s.cifraLink||'';$('#soLink').value=s.link||'';
   $('#soLyrics').value=s.lyrics||'';$('#soChords').value=s.chords||'';
   $('#songForm').scrollIntoView({behavior:'smooth'});toast('✏️ Editando: '+s.name);}
+async function autoFillSong(){
+  const link=($('#soAutoLink').value||'').trim();
+  const st=$('#soAutoStatus');
+  const m=link.match(/(?:youtube\.com\/(?:watch\?[^#]*v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);
+  if(!m){toast('Cole um link válido do YouTube.');return}
+  const url='https://www.youtube.com/watch?v='+m[1];
+  st.textContent='⏳ Buscando informações do vídeo…';
+  try{
+    const r=await fetch('https://www.youtube.com/oembed?url='+encodeURIComponent(url)+'&format=json');
+    if(!r.ok)throw new Error('oembed');
+    const j=await r.json();
+    let title=(j.title||'').replace(/\s*[\(\[][^)\]]*(official|oficial|video|vídeo|audio|áudio|lyric|letra|clipe|hd|4k|remaster)[^)\]]*[\)\]]/gi,'').trim();
+    let artist=(j.author_name||'').replace(/\s*-\s*Topic$/i,'').trim();
+    const parts=title.split(/\s+[-–—|]\s+/);
+    if(parts.length>=2){artist=parts[0].trim();title=parts.slice(1).join(' - ').trim()}
+    title=title.replace(/\s*(ft\.?|feat\.?).*$/i,'').trim();
+    $('#soName').value=title;$('#soArtist').value=artist;$('#soVideo').value=url;
+    $('#soPlayback').value='https://www.youtube.com/results?search_query='+encodeURIComponent(title+' '+artist+' playback');
+    st.textContent='⏳ Achei "'+title+'"'+(artist?' — '+artist:'')+'. Buscando a letra…';
+    let lyrics='';
+    const tries=[
+      'https://lrclib.net/api/search?track_name='+encodeURIComponent(title)+'&artist_name='+encodeURIComponent(artist),
+      'https://lrclib.net/api/search?q='+encodeURIComponent(title+' '+artist)];
+    for(const u of tries){
+      try{const rr=await fetch(u);if(!rr.ok)continue;const arr=await rr.json();
+        const hit=(arr||[]).find(x=>x.plainLyrics)||(arr||[])[0];
+        if(hit&&hit.plainLyrics){lyrics=hit.plainLyrics;break}}catch(e){}
+    }
+    if(lyrics)$('#soLyrics').value=lyrics;
+    st.textContent=lyrics
+      ?'✅ Pronto! Nome, artista, vídeo, letra e link do playback preenchidos. Confira o tom/BPM e toque em Salvar música.'
+      :'✅ Nome, artista, vídeo e link do playback preenchidos. A letra não foi encontrada automaticamente — cole manualmente se quiser. Depois toque em Salvar música.';
+    toast('✨ Música preenchida automaticamente!');
+  }catch(e){
+    st.textContent='⚠️ Não consegui buscar esse vídeo. Confira o link ou preencha manualmente abaixo.';
+    toast('Não consegui buscar esse vídeo.');
+  }
+}
 function addSong(){
   const name=$('#soName').value.trim();if(!name)return toast('Informe o nome da música.');
   const data={name,artist:$('#soArtist').value.trim(),key:$('#soKey').value.trim()||'C',
     bpm:+$('#soBpm').value||0,cat:$('#soCat').value,
-    video:$('#soVideo').value.trim(),audio:$('#soAudio').value.trim(),
+    video:$('#soVideo').value.trim(),audio:$('#soAudio').value.trim(),playback:$('#soPlayback').value.trim(),
     cifraLink:$('#soCifraLink').value.trim(),link:$('#soLink').value.trim(),
     lyrics:$('#soLyrics').value,chords:$('#soChords').value};
   if(editingSong>=0&&DB.songs[editingSong])Object.assign(DB.songs[editingSong],data);
@@ -1114,6 +1159,7 @@ function viewSong(i,steps=0,tab){
    ${s.artist?`<p class="muted">🎤 ${esc(s.artist)}</p>`:''}
    <p class="muted">Tom: <b>${esc(key)}</b> • ${s.bpm||'—'} BPM • ${esc(s.cat||'')} • Biblioteca de Músicas</p>
    ${videoEmbed(s.video)}
+   ${s.playback?`<div class="audio-box"><b>🎧 Playback</b>${videoEmbed(s.playback)}</div>`:''}
    ${audioPlayer(s.audio)}
    <div class="song-tabs">
     <button class="${showTab==='letra'?'btn':'btn-ghost'}" onclick="viewSong(${i},${steps},'letra')">📝 Letra</button>
