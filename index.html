@@ -327,6 +327,15 @@ body.dark .muted{color:#a79fd0}
   <div id="songList" style="margin-top:8px"></div>
   <button class="btn" style="width:100%;margin-top:12px" onclick="toggleForm('songForm')">＋ Adicionar música</button>
   <div id="songForm" style="display:none">
+   <div style="border:2px solid #ef4444;border-radius:12px;padding:12px;margin:10px 0">
+    <label>▶️ Buscar no YouTube (sem sair do aplicativo)</label>
+    <div class="row" style="gap:8px">
+     <input id="ytSearch" placeholder="Nome da música e do cantor…" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();ytSearchGo()}">
+     <button class="btn" style="background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="ytSearchGo()">🔍 Buscar</button>
+    </div>
+    <div id="ytResults" style="margin-top:10px"></div>
+    <p class="muted" style="margin:8px 0 0">Achou a música? Toque em <b>✨ Usar esta</b> e o app preenche nome, artista, letra e playback sozinho. Ou copie o link para colar onde quiser.</p>
+   </div>
    <div style="border:2px dashed var(--gold,#c9a227);border-radius:12px;padding:12px;margin:10px 0">
     <label>✨ Adicionar automático pelo YouTube</label>
     <input id="soAutoLink" type="url" placeholder="Cole o link do YouTube da música…">
@@ -1501,6 +1510,69 @@ function songConn(i,kind){
   const s=DB.songs[i];if(!s)return;
   const q=(s.name+' '+(s.artist||'')).trim();
   window.open(connURL(kind,q),'_blank');
+}
+
+/* ===== Busca no YouTube dentro do aplicativo ===== */
+const YT_MIRRORS=['https://pipedapi.kavin.rocks','https://pipedapi.adminforge.de',
+ 'https://api.piped.yt','https://pipedapi.reallyaweso.me','https://pipedapi-libre.kavin.rocks'];
+async function ytSearchGo(){
+  const q=$('#ytSearch').value.trim();
+  const box=$('#ytResults');
+  if(!q)return toast('Digite o nome da música para buscar no YouTube.');
+  box.innerHTML='<p class="muted">⏳ Buscando no YouTube…</p>';
+  for(const base of YT_MIRRORS){
+    try{
+      const ctl=new AbortController();setTimeout(()=>ctl.abort(),7000);
+      const r=await fetch(base+'/search?q='+encodeURIComponent(q)+'&filter=videos',{signal:ctl.signal});
+      if(!r.ok)continue;
+      const j=await r.json();
+      const items=(j.items||[]).filter(x=>x.url&&x.url.includes('watch')).slice(0,8);
+      if(items.length)return renderYtResults(items);
+    }catch(e){}
+  }
+  // Sem espelho disponível: player de busca do próprio YouTube dentro do app
+  box.innerHTML='<p class="muted">▶️ Resultados do YouTube aqui dentro do app. Toque no vídeo para assistir, copie o link dele e cole na caixa ✨ Automático logo abaixo.</p>'
+   +'<div style="position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;margin-top:8px">'
+   +'<iframe src="https://www.youtube.com/embed?listType=search&list='+encodeURIComponent(q)+'" '
+   +'style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen '
+   +'allow="accelerometer;autoplay;encrypted-media;picture-in-picture"></iframe></div>'
+   +'<button class="btn-ghost" style="width:100%;margin-top:8px" onclick="window.open(\'https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'\',\'_blank\')">Abrir a busca no YouTube</button>';
+}
+function renderYtResults(items){
+  $('#ytResults').innerHTML=items.map(x=>{
+    const id=(x.url.match(/v=([\w-]{6,})/)||[])[1]||'';
+    const link='https://www.youtube.com/watch?v='+id;
+    return `<div class="scale-card" style="margin-bottom:10px">
+     <div style="display:flex;gap:12px;align-items:flex-start">
+      <img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" style="width:128px;border-radius:10px" loading="lazy">
+      <div style="flex:1"><b>${esc(x.title||'')}</b>
+       <div class="muted">${esc(x.uploaderName||'')} ${x.duration?'• '+Math.floor(x.duration/60)+':'+String(x.duration%60).padStart(2,'0'):''}</div>
+       <div class="muted" style="word-break:break-all;font-size:13px">${link}</div></div>
+     </div>
+     <div class="actions">
+      <button class="btn-gold" onclick="ytUse('${id}')">✨ Usar esta música</button>
+      <button class="btn-ghost" onclick="ytWatch('${id}',this)">▶️ Assistir aqui</button>
+      <button class="btn-ghost" onclick="ytCopy('${link}')">📋 Copiar link</button>
+     </div>
+     <div class="yt-player"></div>
+    </div>`;
+  }).join('');
+}
+function ytUse(id){
+  $('#soAutoLink').value='https://www.youtube.com/watch?v='+id;
+  autoFillSong();
+  $('#soAutoLink').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function ytWatch(id,btn){
+  const box=btn.closest('.scale-card').querySelector('.yt-player');
+  box.innerHTML='<div style="position:relative;padding-top:56.25%;border-radius:12px;overflow:hidden;margin-top:10px">'
+   +'<iframe src="https://www.youtube.com/embed/'+id+'?autoplay=1" '
+   +'style="position:absolute;inset:0;width:100%;height:100%;border:0" allowfullscreen '
+   +'allow="accelerometer;autoplay;encrypted-media;picture-in-picture"></iframe></div>';
+}
+async function ytCopy(link){
+  try{await navigator.clipboard.writeText(link);toast('📋 Link copiado! Cole onde quiser.')}
+  catch(e){prompt('Copie o link da música:',link)}
 }
 function renderAll(){
   renderRolePickers();applyPermClasses();
