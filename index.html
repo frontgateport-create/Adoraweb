@@ -1529,7 +1529,7 @@ async function ytSearchGo(){
       hosts=[...new Set([...ji.filter(x=>x[1]&&x[1].type==='https'&&x[1].api).map(x=>x[0]),...hosts])];
     }catch(e){}
     const tries=hosts.slice(0,6).map(async h=>{
-      const ctl=new AbortController();setTimeout(()=>ctl.abort(),8000);
+      const ctl=new AbortController();setTimeout(()=>ctl.abort(),20000);
       const r=await fetch('https://'+h+'/api/v1/search?q='+encodeURIComponent(q)+'&type=video',{signal:ctl.signal});
       if(!r.ok)throw new Error('x');
       const j=await r.json();
@@ -1544,7 +1544,7 @@ async function ytSearchGo(){
   // 2) espelhos alternativos
   try{
     const tries=YT_MIRRORS.map(async base=>{
-      const ctl=new AbortController();setTimeout(()=>ctl.abort(),4500);
+      const ctl=new AbortController();setTimeout(()=>ctl.abort(),12000);
       const r=await fetch(base+'/search?q='+encodeURIComponent(q)+'&filter=videos',{signal:ctl.signal});
       if(!r.ok)throw new Error('x');
       const j=await r.json();
@@ -1561,8 +1561,8 @@ async function ytSearchGo(){
     const j=await r.json();
     if(j.data&&j.data.length)return renderSongResults(j.data);
   }catch(e){}
-  box.innerHTML='<p class="muted">Não consegui buscar agora. Toque abaixo para abrir a busca no YouTube, copie o link do vídeo e cole na caixa ✨ Automático.</p>'
-   +'<button class="btn" style="width:100%;margin-top:8px;background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="window.open(\'https://www.youtube.com/results?search_query='+encodeURIComponent(q)+'\',\'_blank\')">▶️ Abrir a busca no YouTube</button>';
+  box.innerHTML='<p class="muted">A internet demorou para responder. Toque em Buscar de novo que a telinha do vídeo abre aqui dentro do aplicativo.</p>'
+   +'<button class="btn" style="width:100%;margin-top:8px;background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="ytSearchGo()">🔍 Buscar de novo</button>';
 }
 function renderSongResults(list){
   $('#ytResults').innerHTML='<p class="muted">🎵 Músicas encontradas — toque em ✨ Usar esta e o app preenche tudo:</p>'
