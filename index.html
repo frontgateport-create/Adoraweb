@@ -349,6 +349,21 @@ body.dark .muted{color:#a79fd0}
    <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="clearSongForm()">Limpar / cancelar edição</button>
   </div>
  </div>
+ <div class="card"><h2>🔗 Conexões — buscar música fácil</h2>
+  <p class="muted">Digite o nome da música (e do cantor) e busque direto no Spotify, no Letras e no YouTube. Achou o link do YouTube? Cole na caixa automática acima que letra e playback entram sozinhos.</p>
+  <input id="connSearch" placeholder="Ex.: Bondade de Deus Isaias Saad" style="margin-top:10px">
+  <div class="actions">
+   <button class="btn" style="background:linear-gradient(135deg,#15803d,#22c55e)" onclick="connGo('spotify')">🟢 Spotify</button>
+   <button class="btn" style="background:linear-gradient(135deg,#b45309,#f59e0b)" onclick="connGo('letras')">📝 Letras.mus.br</button>
+   <button class="btn" style="background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="connGo('youtube')">▶️ YouTube</button>
+   <button class="btn-ghost" onclick="connGo('youtube-playback')">🎧 Playback no YouTube</button>
+  </div>
+  <div class="actions">
+   <a href="https://open.spotify.com" target="_blank" rel="noopener"><button class="btn-ghost">Abrir Spotify</button></a>
+   <a href="https://www.letras.mus.br" target="_blank" rel="noopener"><button class="btn-ghost">Abrir Letras</button></a>
+   <a href="https://youtube.com" target="_blank" rel="noopener"><button class="btn-ghost">Abrir YouTube</button></a>
+  </div>
+ </div>
  <div class="card"><h2>🖥️ Holyrics (projeção)</h2>
   <p class="muted">Leve o repertório para o Holyrics ou traga as músicas de lá. No Holyrics: Canção → Exportar → Exportação em grupo → JSON (arquivo único).</p>
   <div class="actions">
@@ -1468,6 +1483,25 @@ function shareDevotional(){
   const txt='🕊️ *Devocional da semana — AdoraWeb*\n\n'+(d.verse?'📖 '+d.verse+'\n\n':'')+(d.text||'')+'\n\nDeus abençoe a equipe! 🙏';
   window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
 }
+
+/* ===== Conexões: Spotify, Letras.mus.br e YouTube ===== */
+function connURL(kind,q){
+  const e=encodeURIComponent(q);
+  if(kind==='spotify')return 'https://open.spotify.com/search/'+e;
+  if(kind==='letras')return 'https://www.letras.mus.br/?q='+e;
+  if(kind==='youtube-playback')return 'https://www.youtube.com/results?search_query='+encodeURIComponent(q+' playback');
+  return 'https://www.youtube.com/results?search_query='+e;
+}
+function connGo(kind){
+  const q=$('#connSearch').value.trim();
+  if(!q)return toast('Digite o nome da música primeiro.');
+  window.open(connURL(kind,q),'_blank');
+}
+function songConn(i,kind){
+  const s=DB.songs[i];if(!s)return;
+  const q=(s.name+' '+(s.artist||'')).trim();
+  window.open(connURL(kind,q),'_blank');
+}
 function renderAll(){
   renderRolePickers();applyPermClasses();
   $('#churchName').textContent=DB.church+' • '+DB.ministry;
@@ -1884,6 +1918,11 @@ function viewSong(i,steps=0,tab){
         <button class="btn-ghost" style="flex:1" onclick="viewSong(${i},${steps-1},'cifra')">− Tom</button>
         <button class="btn-gold" style="flex:1" onclick="viewSong(${i},${steps+1},'cifra')">🎵 Transpor Tom +</button>
        </div>`}
+   <div class="actions" style="margin-top:12px">
+    <button class="btn" style="background:linear-gradient(135deg,#15803d,#22c55e)" onclick="songConn(${i},'spotify')">🟢 Ouvir no Spotify</button>
+    <button class="btn" style="background:linear-gradient(135deg,#b45309,#f59e0b)" onclick="songConn(${i},'letras')">📝 Letra no Letras</button>
+    <button class="btn" style="background:linear-gradient(135deg,#b91c1c,#ef4444)" onclick="songConn(${i},'youtube')">▶️ Vídeo no YouTube</button>
+   </div>
    <div class="song-links">
     ${s.cifraLink?`<a href="${esc(s.cifraLink)}" target="_blank" rel="noopener"><button class="btn-ghost">🎸 Abrir link da cifra</button></a>`:''}
     ${s.link?`<a href="${esc(s.link)}" target="_blank" rel="noopener"><button class="btn-ghost">🔗 Abrir link da música</button></a>`:''}
