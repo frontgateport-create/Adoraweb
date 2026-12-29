@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>AdoraWeb — Transformando o Louvor da Sua Igreja</title>
+<meta name="theme-color" content="#5b21b6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AdoraWeb">
+<link rel="manifest" href='data:application/manifest+json,{"name":"AdoraWeb","short_name":"AdoraWeb","start_url":".","display":"standalone","background_color":"%235b21b6","theme_color":"%235b21b6","icons":[]}'>
 <style>
 :root{--purple:#5b21b6;--purple2:#7c3aed;--dark:#2e1065;--gold:#d97706;--gold2:#f59e0b;--bg:#eef2ff;--card:#fff;--ink:#1e1b3a;--muted:#6b6890;--line:#e3e0f5;--ok:#16a34a}
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -166,6 +171,19 @@ body.membro button[onclick^="newBoletim"],body.membro button[onclick^="editBolet
 body.membro.nao-musico button[onclick^="openScaleForm"],body.membro.nao-musico button[onclick^="editScale"],body.membro.nao-musico button[onclick^="dupScale"],body.membro.nao-musico button[onclick^="delScale"],body.membro.nao-musico button[onclick^="waScalePerson"],body.membro.nao-musico #scaleForm{display:none!important}
 body.membro.musico button[onclick^="waScalePerson"]{display:inline-block}
 body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"],body.membro button[onclick^="del"],body.membro button[onclick^="approve"],body.membro button[onclick^="reject"],body.membro button[onclick^="setMemberPhoto"],body.membro button[onclick^="editMember"],body.membro button[onclick^="openMemberAdd"],body.membro #memberAdd,body.membro button[onclick="newCode()"]{display:none!important}
+
+body.dark{background:linear-gradient(180deg,#170a38 0,#2e1065 240px,#14102b 241px);color:#ece9ff}
+body.dark .card,body.dark .scale-card,body.dark .member-card,body.dark .song-card{background:#211a3d;color:#ece9ff;border-color:#3b2f6b}
+body.dark input,body.dark select,body.dark textarea{background:#2a2150;color:#ece9ff;border-color:#4c3d8f}
+body.dark .muted{color:#a79fd0}
+#stage{position:fixed;inset:0;z-index:600;background:#0d0820;color:#fff;display:none;flex-direction:column;padding:18px}
+#stage.on{display:flex}
+#stageTitle{font-size:22px;font-weight:800;color:#fde68a;text-align:center}
+#stageMeta{text-align:center;color:#c4b5fd;margin:4px 0 14px}
+#stageBody{flex:1;overflow:auto;white-space:pre-wrap;line-height:1.55;font-size:30px;text-align:center;padding:10px}
+#stageBar{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding-top:12px}
+#stageBar button{padding:12px 18px;border-radius:999px;border:0;font-weight:800;font-size:16px;background:#3b2f6b;color:#fff}
+#stageBar .gold{background:linear-gradient(135deg,#d97706,#f59e0b)}
 </style>
 </head>
 <body>
@@ -231,11 +249,28 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
    <div class="tile t-green" onclick="go('agenda')"><div class="ic">⛪</div><b>Agenda de Cultos</b><span>Cultos e ensaios</span></div>
    <div class="tile t-orange" onclick="go('agenda')"><div class="ic">🎉</div><b>Planejamento de Eventos</b><span>Eventos do ministério</span></div>
    <div class="tile t-pink" onclick="go('relatorios')"><div class="ic">📊</div><b>Relatórios</b><span>Participação da equipe</span></div>
+   <div class="tile t-purple" onclick="go('aovivo')"><div class="ic">🔴</div><b>Culto ao Vivo</b><span>AGORA • cronômetro • a seguir</span></div>
+   <div class="tile t-gold" onclick="go('ensaio')"><div class="ic">🎧</div><b>Modo Ensaio</b><span>Metrônomo e playback</span></div>
   </div>
  </div>
  <div class="card"><h2>Escala da Semana</h2><div class="cal" id="calendar"></div>
   <div id="nextScales" style="margin-top:12px"></div>
  </div>
+ <div class="card"><h2>🕊️ Devocional da semana</h2><div id="devotionalView"></div>
+  <label>Versículo</label><input id="devVerse" placeholder="Ex.: Salmos 95:1 — Vinde, cantemos ao Senhor…">
+  <label>Reflexão para a equipe</label><textarea id="devText" rows="3" placeholder="Uma palavra curta para preparar o coração da equipe nesta semana…"></textarea>
+  <div class="actions">
+   <button class="btn" onclick="saveDevotional()">Salvar devocional</button>
+   <button class="btn-ghost" onclick="shareDevotional()">📱 Enviar no WhatsApp</button>
+  </div></div>
+ <div class="card"><h2>🔎 Busca rápida</h2>
+  <input id="globalSearch" placeholder="Buscar música, membro ou escala…" oninput="renderGlobalSearch()">
+  <div id="globalResults" style="margin-top:10px"></div>
+  <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="toggleTheme()">🌙 Modo escuro / claro</button></div>
+ <div class="card"><h2>⏰ Escalas de amanhã — aviso no WhatsApp</h2><div id="tomorrowList"></div>
+  <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="enableNotifications()">🔔 Ativar aviso neste celular</button></div>
+ <div class="card"><h2>🎂 Aniversariantes</h2><div id="birthList"></div>
+  <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="installApp()">📲 Instalar o AdoraWeb no celular</button></div>
  <div class="card"><h2>Participação da equipe</h2><div class="bars" id="bars"></div>
   <p class="muted">Presenças confirmadas nas últimas escalas.</p></div>
 </section>
@@ -250,6 +285,18 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
   <div class="cal" id="monthCal"></div>
   <div id="dayScales" style="margin-top:10px"></div>
  </div>
+ <div class="card"><h2>🔁 Trocas de escala</h2><div id="swapList"></div></div>
+ <div class="card"><h2>🤖 Escala automática inteligente</h2>
+  <p class="muted">Gera as próximas escalas de domingo com rodízio justo: quem serviu menos entra primeiro, respeitando indisponibilidade.</p>
+  <div class="row">
+   <div style="flex:1"><label>Quantos domingos</label><input id="autoWeeks" type="number" value="4" min="1" max="12"></div>
+   <div style="flex:1"><label>Horário</label><input id="autoTime" type="time" value="19:00"></div>
+   <div style="flex:2"><label>Nome do culto</label><input id="autoTitle" value="Culto Domingo Noite"></div>
+  </div>
+  <label>Funções necessárias (marque)</label>
+  <div class="role-picker" id="autoRoles"></div>
+  <button class="btn-gold" style="width:100%;margin-top:12px" onclick="autoScales()">🤖 Gerar escalas automaticamente</button>
+ </div>
  <div class="card"><h2>Escala de Louvor</h2><div id="scalePermNotice"></div><div id="scaleList"></div>
   <button class="btn" style="width:100%;margin-top:12px" onclick="openScaleForm()">＋ Adicionar escala / ensaio</button>
   <div id="scaleForm" style="display:none">
@@ -258,6 +305,7 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
    <label>Data</label><input id="sDate" type="date">
    <label>Horário</label><input id="sTime" type="time" value="19:00">
    <label>Local</label><input id="sPlace" value="Salão Principal">
+   <label>Ministério</label><select id="sMinistry"></select>
    <label>👥 Equipe por função (marque quem vai servir)</label>
    <div class="pick-box" id="sTeamPick"></div>
    <label>Equipe extra em texto (opcional, separar por vírgula)</label>
@@ -301,10 +349,30 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
    <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="clearSongForm()">Limpar / cancelar edição</button>
   </div>
  </div>
+ <div class="card"><h2>🖥️ Holyrics (projeção)</h2>
+  <p class="muted">Leve o repertório para o Holyrics ou traga as músicas de lá. No Holyrics: Canção → Exportar → Exportação em grupo → JSON (arquivo único).</p>
+  <div class="actions">
+   <button class="btn" onclick="exportHolyrics()">⬇ Exportar repertório p/ Holyrics</button>
+   <button class="btn-ghost" onclick="document.querySelector('#holyricsFile').click()">⬆ Importar do Holyrics</button>
+   <input id="holyricsFile" type="file" accept=".json,.txt" style="display:none" onchange="importHolyrics(this)">
+  </div>
+  <label style="margin-top:12px">Endereço do Holyrics na rede da igreja (opcional)</label>
+  <input id="holyricsUrl" placeholder="http://192.168.0.10:8091">
+  <label>Token do API Server (opcional)</label>
+  <input id="holyricsToken" placeholder="Token criado em Configurações → API Server">
+  <button class="btn-gold" style="width:100%;margin-top:10px" onclick="saveHolyricsCfg()">Salvar conexão Holyrics</button>
+  <p class="muted" style="margin-top:8px">Com a conexão salva, no Culto ao Vivo o item atual pode ser enviado para a tela de projeção.</p>
+ </div>
  <div class="card" id="songView" style="display:none"></div>
 </section>
 
 <section class="page" id="page-equipe">
+ <div class="card"><h2>⛪ Ministérios da igreja</h2>
+  <p class="muted">Louvor, mídia, som, recepção, kids… cada membro e cada escala pode ser de um ministério.</p>
+  <div id="ministryList"></div>
+  <div class="row" style="margin-top:10px"><input id="newMinistry" placeholder="Ex.: Mídia e Projeção" style="flex:1">
+  <button class="btn" onclick="addMinistry()">＋ Adicionar ministério</button></div>
+ </div>
  <div class="card"><h2>Equipe de Músicos</h2>
   <p class="muted">Código do ministério para convidar a equipe:</p>
   <div class="row" style="margin:8px 0"><span class="pill gold" id="ministryCode" style="font-size:16px"></span>
@@ -319,6 +387,8 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
    <label>Funções (pode marcar mais de uma)</label>
    <div class="role-picker" id="mbRoles"></div>
    <label>WhatsApp</label><input id="mbWhats">
+   <label>Ministério</label><select id="mbMinistry"></select>
+   <label>🎂 Aniversário</label><input id="mbBirth" type="date">
    <button class="btn-gold" style="width:100%;margin-top:14px" onclick="addMember()">Salvar membro</button>
    <button class="btn-ghost" style="width:100%;margin-top:8px" onclick="cancelEditMember()">Cancelar edição</button>
   </div>
@@ -403,8 +473,42 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
  <div id="bolList"></div>
 </section>
 
+
+<section class="page" id="page-aovivo">
+ <div class="card">
+  <h2>🔴 Culto ao Vivo</h2>
+  <p class="muted">Todo mundo da equipe vê o mesmo: o que está acontecendo <b>agora</b>, o tempo restante e o que vem <b>a seguir</b>. O líder conduz avançando os itens.</p>
+  <div id="liveSetup">
+   <label>Ordem de culto</label>
+   <select id="liveBol"></select>
+   <div id="liveDurations"></div>
+   <button class="btn-gold" style="width:100%;margin-top:14px" onclick="startLive()">🔴 Iniciar culto ao vivo</button>
+  </div>
+  <div id="liveStage"></div>
+ </div>
+</section>
+
+
+<section class="page" id="page-ensaio">
+ <div class="card">
+  <h2>🎧 Modo Ensaio</h2>
+  <p class="muted">As músicas do culto numa tela só: tom, BPM, metrônomo, letra, cifra e playback para ensaiar.</p>
+  <label>Escala / culto</label>
+  <select id="ensaioScale" onchange="renderEnsaio()"></select>
+  <div id="ensaioCheckins" style="margin-top:12px"></div>
+  <div id="ensaioList" style="margin-top:12px"></div>
+ </div>
+</section>
+
 <section class="page" id="page-relatorios">
- <div class="card"><h2>Relatórios</h2><div id="reportList"></div></div>
+ <div class="card"><h2>Relatórios</h2><div id="reportList"></div>
+  <button class="btn-ghost" style="width:100%;margin-top:12px" onclick="exportReportCSV()">⬇ Exportar participação (Excel/CSV)</button></div>
+ <div class="card"><h2>🏆 Músicas mais tocadas</h2><div id="topSongs"></div></div>
+ <div class="card"><h2>⭐ Avaliação dos cultos</h2><div id="reviewList"></div>
+  <label>Culto</label><select id="revScale"></select>
+  <label>Nota</label><select id="revStars"><option value="5">⭐⭐⭐⭐⭐ Excelente</option><option value="4">⭐⭐⭐⭐ Muito bom</option><option value="3">⭐⭐⭐ Bom</option><option value="2">⭐⭐ Regular</option><option value="1">⭐ Precisa melhorar</option></select>
+  <label>O que funcionou / o que melhorar</label><textarea id="revText" rows="3" placeholder="Ex.: Som atrasou no início; louvor fluiu bem…"></textarea>
+  <button class="btn-gold" style="width:100%;margin-top:12px" onclick="addReview()">Salvar avaliação</button></div>
  <div class="card"><h2>Ajustes</h2>
   <label>Igreja</label><input id="cfgChurch">
   <label>Ministério</label><input id="cfgMinistry">
@@ -427,11 +531,25 @@ body.membro button[onclick^="editSong"],body.membro button[onclick^="toggleForm"
  <button data-p="agenda" onclick="go('agenda')"><span class="ic">⛪</span>Agenda</button>
  <button data-p="mensagens" onclick="go('mensagens')"><span class="ic">💬</span>Mensagens</button>
  <button data-p="boletim" onclick="go('boletim')"><span class="ic">📋</span>Ordem de Culto</button>
+<button data-p="aovivo" onclick="go('aovivo')"><span class="ic">🔴</span>Ao Vivo</button>
+<button data-p="ensaio" onclick="go('ensaio')"><span class="ic">🎧</span>Ensaio</button>
  <button data-p="relatorios" onclick="go('relatorios')"><span class="ic">📊</span>Relatórios</button>
 </nav>
 </div>
 <div class="toast" id="toast"></div>
 <div id="printArea"></div>
+<div id="stage">
+ <div id="stageTitle"></div><div id="stageMeta"></div>
+ <div id="stageBody"></div>
+ <div id="stageBar">
+  <button onclick="stageMove(-1)">◀ Anterior</button>
+  <button onclick="stageFont(-4)">A−</button>
+  <button onclick="stageFont(4)">A+</button>
+  <button onclick="stageToggle()">Letra/Cifra</button>
+  <button onclick="stageMove(1)">Próxima ▶</button>
+  <button class="gold" onclick="closeStage()">✕ Sair do palco</button>
+ </div>
+</div>
 <script>
 const $=s=>document.querySelector(s);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -759,6 +877,597 @@ function addChurch(){
   save();renderDeveloper();toast('⛪ Igreja cadastrada!');
 }
 
+
+/* ===== Culto ao Vivo (AGORA / cronômetro / A SEGUIR, sincronizado) ===== */
+function liveGuessMin(t){
+  t=normName(t);
+  if(/mensagem|pregac|palavra/.test(t))return 40;
+  if(/louvor|louvores|hino|adorac|consagrac de vidas/.test(t))return 6;
+  if(/orac/.test(t))return 3;
+  if(/leitura/.test(t))return 4;
+  if(/aviso/.test(t))return 5;
+  if(/preludio|posludio|contagem/.test(t))return 5;
+  return 5;
+}
+function liveSongFor(item){
+  const t=normName(item||'').replace(/^(louvores?|hino|musica)\s*:\s*/,'');
+  return (DB.songs||[]).find(x=>{const n=normName(x.name);return n&&(t.includes(n)||n.includes(t))});
+}
+let liveTick=null;
+function fmtClock(ms){
+  const neg=ms<0;ms=Math.abs(ms);
+  const sec=Math.floor(ms/1000),m=Math.floor(sec/60),ss=sec%60;
+  return (neg?'+':'')+String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0');
+}
+function renderLive(){
+  const sel=$('#liveBol'),stage=$('#liveStage'),setup=$('#liveSetup');
+  if(!sel||!stage)return;
+  const bols=[...(DB.boletins||[])];
+  const cur=sel.value;
+  sel.innerHTML=bols.map((b,i)=>`<option value="${i}">${esc(b.title)}${b.date?' • '+fmtDate(b.date):''}</option>`).join('')
+    ||'<option value="">Nenhuma ordem de culto ainda</option>';
+  if(cur&&bols[+cur])sel.value=cur;
+  sel.onchange=renderLiveDurations;
+  renderLiveDurations();
+  const L=DB.live;
+  if(!L||!L.running){
+    setup.style.display=isLeader()?'block':'none';
+    stage.innerHTML=L&&L.finished?'<p class="muted" style="margin-top:12px">✅ Culto encerrado. Deus abençoe!</p>'
+      :(isLeader()?'':'<p class="muted" style="margin-top:12px">⏳ Aguardando o líder iniciar o culto ao vivo…</p>');
+    if(liveTick){clearInterval(liveTick);liveTick=null}
+    return;
+  }
+  setup.style.display='none';
+  const item=L.items[L.idx]||{t:'—',min:5};
+  const next=L.items[L.idx+1];
+  const remain=(L.endsAt||Date.now())-Date.now();
+  const song=liveSongFor(item.t);
+  const songIdx=song?DB.songs.indexOf(song):-1;
+  stage.innerHTML=`
+   <div style="text-align:center;background:linear-gradient(180deg,#2e1065,#5b21b6);color:#fff;border-radius:16px;padding:20px 14px;margin-top:12px">
+    <div style="font-weight:900;letter-spacing:.15em;color:#fca5a5">🔴 AO VIVO • ${esc(L.title||'Culto')}</div>
+    <div style="font-size:13px;letter-spacing:.2em;margin-top:14px;color:#ddd6fe">AGORA</div>
+    <div style="font-size:clamp(24px,7vw,38px);font-weight:900;line-height:1.15">${esc(item.t)}</div>
+    <div id="liveClock" style="font-size:clamp(44px,14vw,72px);font-weight:900;font-variant-numeric:tabular-nums;color:${remain<0?'#fca5a5':'#fde68a'}">${fmtClock(remain)}</div>
+    <div style="font-size:13px;color:#ddd6fe">${remain<0?'tempo estourado':'restantes'} • item ${L.idx+1} de ${L.items.length}</div>
+    <div style="margin-top:16px;background:rgba(255,255,255,.12);border-radius:12px;padding:12px">
+     <div style="font-size:12px;letter-spacing:.2em;color:#ddd6fe">A SEGUIR</div>
+     <div style="font-size:20px;font-weight:800">${next?esc(next.t)+' <span style="font-size:14px;color:#fde68a">('+next.min+' min)</span>':'🏁 Encerramento'}</div>
+    </div>
+   </div>
+   ${song?`<div class="card" style="margin-top:12px"><h3>🎵 ${esc(song.name)}${song.artist?' • '+esc(song.artist):''}</h3>
+     <p class="muted">Tom ${esc(song.key||'—')} • ${song.bpm||'—'} BPM</p>
+     <div class="actions">
+      <button class="btn" onclick="go('repertorio');viewSong(${songIdx},0,'letra')">📝 Letra</button>
+      <button class="btn-ghost" onclick="go('repertorio');viewSong(${songIdx},0,'cifra')">🎸 Cifra</button>
+      ${song.playback?`<a href="${esc(song.playback)}" target="_blank" rel="noopener"><button class="btn-gold">🎧 Playback</button></a>`:''}
+     </div></div>`:''}
+   <div class="card" style="margin-top:12px"><h3>Ordem completa</h3>
+    ${L.items.map((it,i)=>`<div class="line" style="${i===L.idx?'font-weight:900;color:var(--purple)':i<L.idx?'opacity:.45;text-decoration:line-through':''}">${i===L.idx?'▶':i<L.idx?'✓':(i+1)+'.'} ${esc(it.t)} <span class="muted">(${it.min} min)</span></div>`).join('')}
+   </div>
+   ${isLeader()?`<div class="row" style="margin-top:12px">
+     <button class="btn-ghost" style="flex:1" onclick="liveMove(-1)">⬅ Voltar</button>
+     <button class="btn-ghost" style="flex:1" onclick="liveAddMin(1)">＋1 min</button>
+     <button class="btn-ghost" style="flex:1" onclick="liveAddMin(3)">＋3 min</button>
+     <button class="btn-gold" style="flex:2" onclick="liveMove(1)">${next?'Avançar ➡':'Encerrar 🏁'}</button>
+    </div>
+    <button class="btn-ghost" style="width:100%;margin-top:10px" onclick="sendLiveToHolyrics()">🖥️ Enviar item atual para o Holyrics</button>
+    <button class="btn-danger" style="width:100%;margin-top:10px" onclick="endLive()">Encerrar culto ao vivo</button>`
+    :'<p class="muted" style="margin-top:12px;text-align:center">O líder conduz — sua tela atualiza sozinha.</p>'}`;
+  if(liveTick)clearInterval(liveTick);
+  liveTick=setInterval(()=>{
+    const c=$('#liveClock');const cur=DB.live;
+    if(!c||!cur||!cur.running){clearInterval(liveTick);liveTick=null;return}
+    const r=(cur.endsAt||Date.now())-Date.now();
+    c.textContent=fmtClock(r);c.style.color=r<0?'#fca5a5':'#fde68a';
+  },500);
+}
+function renderLiveDurations(){
+  const box=$('#liveDurations'),sel=$('#liveBol');
+  if(!box||!sel)return;
+  const b=(DB.boletins||[])[+sel.value];
+  if(!b){box.innerHTML='<p class="muted">Crie uma ordem de culto na aba Ordem de Culto primeiro.</p>';return}
+  box.innerHTML='<label style="margin-top:12px">Tempo de cada item (minutos)</label>'+(b.items||[]).map((it,i)=>
+    `<div class="row" style="margin-top:6px"><span style="flex:1">${i+1}. ${esc(it)}</span>
+     <input type="number" min="1" max="180" value="${liveGuessMin(it)}" id="liveMin${i}" style="width:76px"></div>`).join('');
+}
+function startLive(){
+  if(!isLeader())return toast('Só o líder inicia o culto ao vivo.');
+  const b=(DB.boletins||[])[+$('#liveBol').value];
+  if(!b||!(b.items||[]).length)return toast('Escolha uma ordem de culto com itens.');
+  const items=b.items.map((t,i)=>({t,min:Math.max(1,+($('#liveMin'+i)?.value)||liveGuessMin(t))}));
+  DB.live={title:b.title,bolId:b.id||'',items,idx:0,running:true,finished:false,
+    startedAt:Date.now(),endsAt:Date.now()+items[0].min*60000,by:ME?.name||'Líder'};
+  save();renderLive();toast('🔴 Culto ao vivo iniciado para toda a equipe!');
+}
+function liveMove(d){
+  const L=DB.live;if(!L||!isLeader())return;
+  const idx=L.idx+d;
+  if(idx>=L.items.length)return endLive();
+  if(idx<0)return;
+  L.idx=idx;L.endsAt=Date.now()+(L.items[idx].min||5)*60000;
+  save();renderLive();
+}
+function liveAddMin(m){
+  const L=DB.live;if(!L||!isLeader())return;
+  L.endsAt=(L.endsAt||Date.now())+m*60000;
+  save();renderLive();toast('⏱️ +'+m+' min — equipe avisada na tela.');
+}
+function endLive(){
+  if(!isLeader())return;
+  if(DB.live){DB.live.running=false;DB.live.finished=true;DB.live.endedAt=Date.now()}
+  save();renderLive();toast('✅ Culto ao vivo encerrado.');
+}
+
+/* ===== Trocas, lembretes, escala automática, ensaio e ministérios ===== */
+function ministries(){
+  if(!Array.isArray(DB.ministries)||!DB.ministries.length)
+    DB.ministries=['Ministério de Louvor','Mídia e Projeção','Som','Recepção','Kids','Diaconia'];
+  return DB.ministries;
+}
+function renderMinistries(){
+  const list=ministries();
+  const box=$('#ministryList');
+  if(box)box.innerHTML=list.map(mn=>{
+    const n=(DB.members||[]).filter(m=>(m.ministry||list[0])===mn).length;
+    return `<span class="pill" style="margin:0 6px 6px 0">⛪ ${esc(mn)} • ${n} membro(s)</span>`}).join('');
+  ['mbMinistry','sMinistry'].forEach(id=>{const el=$('#'+id);if(!el)return;
+    const cur=el.value;el.innerHTML=list.map(mn=>`<option>${esc(mn)}</option>`).join('');
+    if(list.includes(cur))el.value=cur});
+  const ar=$('#autoRoles');
+  if(ar&&!ar.children.length){
+    const def=['Ministro(a) de Louvor','Vocal','Teclado','Violão','Bateria','Baixo'];
+    ar.innerHTML=ROLES.map(r=>`<label><input type="checkbox" class="pick-auto-role" value="${esc(r)}" ${def.includes(r)?'checked':''}> ${esc(r)}</label>`).join('');
+  }
+}
+function addMinistry(){
+  const name=$('#newMinistry').value.trim();if(!name)return toast('Informe o nome do ministério.');
+  if(ministries().some(m=>normName(m)===normName(name)))return toast('Esse ministério já existe.');
+  DB.ministries.push(name);$('#newMinistry').value='';save();renderAll();
+  toast('⛪ Ministério "'+name+'" adicionado!');
+}
+function swaps(){if(!Array.isArray(DB.swaps))DB.swaps=[];return DB.swaps}
+function requestSwap(i,j){
+  const s=DB.scales[i],a=scaleTeam(s)[j];if(!s||!a)return;
+  if(swaps().some(w=>w.status==='aberta'&&w.scaleId===s.id&&normName(w.fromName)===normName(a.name)&&w.role===a.role))
+    return toast('Já existe um pedido de troca aberto para '+a.name+' nesta escala.');
+  const reason=prompt('🔁 Pedir troca para '+a.name+' ('+(a.role||'Equipe')+') em "'+s.title+'" ('+fmtDate(s.date)+')\nMotivo (opcional):','');
+  if(reason===null)return;
+  swaps().push({id:uid(),scaleId:s.id,scaleTitle:s.title,date:s.date,fromName:a.name,
+    fromId:a.memberId||'',role:a.role||'',reason:reason.trim(),status:'aberta',at:Date.now()});
+  save();renderAll();
+  toast('🔁 Pedido de troca aberto! A equipe pode aceitar na aba Escala.');
+}
+function renderSwaps(){
+  const box=$('#swapList');if(!box)return;
+  const open=swaps().filter(w=>w.status==='aberta');
+  const done=swaps().filter(w=>w.status!=='aberta').slice(-3).reverse();
+  box.innerHTML=(open.map(w=>`<div class="scale-card">
+     <div class="head"><div class="avatar">🔁</div><h3>${esc(w.fromName)} precisa de troca</h3></div>
+     <div class="line">🎯 Função: <b>${esc(w.role||'Equipe')}</b> • ${esc(w.scaleTitle||'')} • ${fmtDate(w.date)}</div>
+     ${w.reason?`<div class="line">💬 ${esc(w.reason)}</div>`:''}
+     <div class="actions">
+      <button class="btn-gold" onclick="acceptSwap('${w.id}')">✅ Eu cubro essa escala</button>
+      <button class="btn-ghost" onclick="shareSwap('${w.id}')">📱 Avisar no WhatsApp</button>
+      ${isLeader()?`<button class="btn-danger" onclick="cancelSwap('${w.id}')">Cancelar pedido</button>`:''}
+     </div></div>`).join('')
+    ||'<p class="muted">Nenhum pedido de troca aberto. Quem não puder servir toca em “🔁 Pedir troca” na escala.</p>')
+    +(done.length?'<p class="muted" style="margin-top:8px">Recentes: '+done.map(w=>
+      esc(w.fromName)+' → '+esc(w.toName||'cancelado')+' ('+esc(w.role||'')+')').join(' • ')+'</p>':'');
+}
+function shareSwap(id){
+  const w=swaps().find(x=>x.id===id);if(!w)return;
+  const txt=`🔁 *Pedido de troca — AdoraWeb*\n${w.fromName} precisa de troca como *${w.role||'Equipe'}* em *${w.scaleTitle}* (${fmtDate(w.date)}).${w.reason?'\nMotivo: '+w.reason:''}\nQuem pode cobrir? Aceite no AdoraWeb: adoraweb.com.br`;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+function acceptSwap(id){
+  const w=swaps().find(x=>x.id===id);if(!w||w.status!=='aberta')return;
+  const s=DB.scales.find(x=>x.id===w.scaleId);
+  if(!s)return toast('Escala não encontrada.');
+  const name=(myName()||prompt('Seu nome para cobrir a escala de '+w.fromName+':')||'').trim();
+  if(!name)return;
+  if(normName(name)===normName(w.fromName))return toast('Você não pode cobrir a sua própria troca.');
+  const m=memberByName(name);
+  if(!Array.isArray(s.assignments)||!s.assignments.length)s.assignments=scaleTeam(s);
+  const a=s.assignments.find(x=>normName(x.name)===normName(w.fromName)&&(!w.role||x.role===w.role))
+        ||s.assignments.find(x=>normName(x.name)===normName(w.fromName));
+  if(!a)return toast('Não achei '+w.fromName+' nesta escala.');
+  a.name=name;a.memberId=m?.id||'';a.whats=m?.whats||m?.phone||'';
+  if(s.responses)delete s.responses[respKey({memberId:w.fromId,name:w.fromName,role:w.role})];
+  s.confirmed=(s.confirmed||[]).filter(c=>normName(c)!==normName(w.fromName));
+  s.team=s.assignments.map(x=>x.name+(x.role?' ('+x.role+')':'')).join(', ');
+  w.status='aceita';w.toName=name;w.answeredAt=Date.now();
+  save();renderAll();
+  toast('✅ '+name+' vai cobrir '+w.fromName+' como '+(w.role||'Equipe')+'!');
+}
+function cancelSwap(id){
+  const w=swaps().find(x=>x.id===id);if(!w)return;
+  w.status='cancelada';save();renderAll();toast('Pedido de troca cancelado.');
+}
+function remindPending(i){
+  const s=DB.scales[i];if(!s)return;
+  const pend=scaleTeam(s).filter(a=>!scaleStatus(s,a));
+  if(!pend.length)return toast('✅ Todo mundo já respondeu nesta escala!');
+  const txt=`⏰ *Lembrete de confirmação — ${s.title}*\n📅 ${fmtDate(s.date)} às ${s.time||''}\nAinda aguardando: ${pend.map(a=>a.name+' ('+(a.role||'Equipe')+')').join(', ')}\nConfirme sua presença no AdoraWeb: adoraweb.com.br`;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+function autoScales(){
+  if(!canBuildScale())return guardScale();
+  const weeks=Math.min(12,Math.max(1,+$('#autoWeeks').value||4));
+  const roles=[...document.querySelectorAll('.pick-auto-role:checked')].map(x=>x.value);
+  if(!roles.length)return toast('Marque pelo menos uma função.');
+  const title=$('#autoTitle').value.trim()||'Culto Domingo Noite';
+  const time=$('#autoTime').value||'19:00';
+  const counts={};
+  (DB.scales||[]).forEach(s=>scaleTeam(s).forEach(a=>{counts[normName(a.name)]=(counts[normName(a.name)]||0)+1}));
+  const unavailOn=(m,date)=>asList(DB.unavail).some(u=>{
+    const who=u.name||(memberById(u.memberId)||{}).name||'';
+    return normName(who)===normName(m.name)&&date>=(u.from||u.date||'')&&date<=(u.to||u.date||u.from||'')});
+  let created=0,missing=[];
+  for(let w=0;w<weeks;w++){
+    const d=new Date();d.setDate(d.getDate()+((7-d.getDay())%7||7)+w*7);
+    const date=d.toISOString().slice(0,10);
+    if(DB.scales.some(s=>s.date===date&&normName(s.title)===normName(title)))continue;
+    const used=new Set(),assignments=[];
+    roles.forEach(role=>{
+      const cands=(DB.members||[]).filter(m=>rolesOf(m).includes(role)&&!used.has(normName(m.name))&&!unavailOn(m,date))
+        .sort((a,b)=>(counts[normName(a.name)]||0)-(counts[normName(b.name)]||0));
+      const m=cands[0];
+      if(!m){missing.push(role+' em '+fmtDate(date));return}
+      used.add(normName(m.name));counts[normName(m.name)]=(counts[normName(m.name)]||0)+1;
+      assignments.push({memberId:m.id,name:m.name,role,roles:rolesOf(m),whats:m.whats||m.phone||''});
+    });
+    if(!assignments.length)continue;
+    DB.scales.push({id:uid(),title,date,time,place:'Salão Principal',ministry:ministries()[0],
+      team:assignments.map(a=>a.name+' ('+a.role+')').join(', '),songs:'',assignments,
+      songIds:[],memberIds:assignments.map(a=>a.memberId),confirmed:[],responses:{}});
+    created++;
+  }
+  DB.scales.sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
+  save();renderAll();
+  toast(created?'🤖 '+created+' escala(s) gerada(s) com rodízio justo!':'Nenhuma escala nova: já existem ou faltam membros nas funções.');
+  if(missing.length)setTimeout(()=>alert('⚠️ Funções sem membro disponível:\n'+missing.join('\n')),400);
+}
+/* ---- modo ensaio + metrônomo ---- */
+let metroTimer=null,metroCtx=null;
+function stopMetro(){if(metroTimer){clearInterval(metroTimer);metroTimer=null;renderEnsaio()}}
+function toggleMetro(bpm,btn){
+  if(metroTimer)return stopMetro();
+  bpm=Math.min(240,Math.max(30,+bpm||72));
+  metroCtx=metroCtx||new (window.AudioContext||window.webkitAudioContext)();
+  const click=()=>{const o=metroCtx.createOscillator(),g=metroCtx.createGain();
+    o.frequency.value=880;g.gain.setValueAtTime(.25,metroCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,metroCtx.currentTime+.07);
+    o.connect(g).connect(metroCtx.destination);o.start();o.stop(metroCtx.currentTime+.08)};
+  click();metroTimer=setInterval(click,60000/bpm);
+  if(btn)btn.textContent='⏹ Parar metrônomo ('+bpm+' BPM)';
+  toast('🎧 Metrônomo em '+bpm+' BPM. Toque de novo para parar.');
+}
+function renderEnsaio(){
+  const sel=$('#ensaioScale'),box=$('#ensaioList');
+  if(!sel||!box)return;
+  const cur=sel.value;
+  sel.innerHTML=(DB.scales||[]).map((s,i)=>`<option value="${i}">${esc(s.title)} • ${fmtDate(s.date)}</option>`).join('')
+    ||'<option value="">Nenhuma escala ainda</option>';
+  if(cur&&(DB.scales||[])[+cur])sel.value=cur;
+  const s=(DB.scales||[])[+sel.value];
+  renderEnsaioCheckins(s);
+  const songs=s?(s.songIds||[]).map(id=>DB.songs.find(x=>x.id===id)).filter(Boolean):[];
+  box.innerHTML=(songs.length?'<button class="btn-gold" style="width:100%;margin-bottom:10px" onclick="openStage()">🎤 Modo Palco — letra grande na tela</button><button class="btn-ghost" style="width:100%;margin-bottom:12px" onclick="printScaleSongs()">🖨️ Imprimir cifras da escala (PDF)</button>':'')+(songs.length?songs.map(song=>{
+    const i=DB.songs.indexOf(song);
+    return `<div class="scale-card"><div class="head"><div class="avatar">🎵</div><h3>${esc(song.name)}</h3></div>
+     <div class="line">${song.artist?'🎤 '+esc(song.artist)+' • ':''}Tom <b>${esc(scaleSongKey(s,song))}</b>${scaleSongKey(s,song)!==(song.key||'')?' <span class="muted">(original '+esc(song.key||'—')+')</span>':''} • ${song.bpm||'—'} BPM</div>
+     <label>Tom neste culto</label>
+     <select onchange="setScaleSongKey('${song.id}',this.value)">
+      ${['C','C#','D','D#','E','F','F#','G','G#','A','A#','B','Cm','C#m','Dm','D#m','Em','Fm','F#m','Gm','G#m','Am','A#m','Bm'].map(k=>`<option ${k===scaleSongKey(s,song)?'selected':''}>${k}</option>`).join('')}
+     </select>
+     <div class="actions">
+      <button class="btn" onclick="toggleMetro(${song.bpm||72},this)">🎧 Metrônomo ${song.bpm||72} BPM</button>
+      <button class="btn-ghost" onclick="go('repertorio');viewSong(${i},0,'letra')">📝 Letra</button>
+      <button class="btn-ghost" onclick="go('repertorio');viewSong(${i},0,'cifra')">🎸 Cifra</button>
+      ${song.playback?`<a href="${esc(song.playback)}" target="_blank" rel="noopener"><button class="btn-gold">🎧 Playback</button></a>`:''}
+      ${song.video?`<a href="${esc(song.video)}" target="_blank" rel="noopener"><button class="btn-ghost">🎬 Vídeo</button></a>`:''}
+     </div></div>`}).join('')
+    :'<p class="muted">Esta escala ainda não tem músicas do repertório marcadas. Edite a escala e marque as músicas do culto.</p>');
+}
+
+/* ===== Holyrics, aniversariantes, instalação e relatório CSV ===== */
+function downloadFile(name,content,type){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:type||'application/json'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+}
+function exportHolyrics(){
+  const data=(DB.songs||[]).map(x=>({title:x.name,artist:x.artist||'',key:x.key||'',bpm:x.bpm||0,
+    lyrics:x.lyrics||'',chords:x.chords||''}));
+  downloadFile('adoraweb-repertorio-holyrics.json',JSON.stringify(data,null,2));
+  toast('🖥️ Repertório exportado para importar no Holyrics!');
+}
+function importHolyrics(inp){
+  const f=inp.files[0];if(!f)return;
+  f.text().then(txt=>{
+    let arr;try{arr=JSON.parse(txt)}catch(e){return toast('Arquivo inválido. Exporte do Holyrics em JSON.')}
+    if(!Array.isArray(arr))arr=arr.songs||arr.lyrics||[arr];
+    let added=0,skipped=0;
+    arr.forEach(x=>{
+      const name=(x.title||x.name||'').trim();if(!name)return;
+      if((DB.songs||[]).some(s=>normName(s.name)===normName(name))){skipped++;return}
+      DB.songs.push({id:uid(),name,artist:x.artist||x.author||'',key:x.key||'C',bpm:+x.bpm||0,
+        cat:'Adoração',video:'',audio:'',playback:'',cifraLink:'',link:'',
+        lyrics:x.lyrics||x.text||'',chords:x.chords||''});
+      added++;
+    });
+    save();renderAll();
+    toast('🖥️ Holyrics: '+added+' música(s) importada(s)'+(skipped?', '+skipped+' já existia(m)':'')+'.');
+  });
+  inp.value='';
+}
+function saveHolyricsCfg(){
+  localStorage.setItem('adoraweb_holyrics_url',$('#holyricsUrl').value.trim());
+  localStorage.setItem('adoraweb_holyrics_token',$('#holyricsToken').value.trim());
+  toast('🖥️ Conexão Holyrics salva neste aparelho.');
+}
+function loadHolyricsCfg(){
+  const u=$('#holyricsUrl'),t=$('#holyricsToken');if(!u||!t)return;
+  if(document.activeElement!==u)u.value=localStorage.getItem('adoraweb_holyrics_url')||'';
+  if(document.activeElement!==t)t.value=localStorage.getItem('adoraweb_holyrics_token')||'';
+}
+async function sendLiveToHolyrics(){
+  const url=(localStorage.getItem('adoraweb_holyrics_url')||'').replace(/\/$/,'');
+  const token=localStorage.getItem('adoraweb_holyrics_token')||'';
+  const L=DB.live;
+  if(!url)return toast('Configure o endereço do Holyrics na aba Repertório.');
+  if(!L||!L.running)return toast('Inicie o Culto ao Vivo primeiro.');
+  const item=L.items[L.idx]||{};
+  try{
+    const r=await fetch(url+'/api/SetTextCP'+(token?'?token='+encodeURIComponent(token):''),{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({text:item.t||''})});
+    toast(r.ok?'🖥️ Item enviado para a projeção do Holyrics!':'Holyrics respondeu com erro ('+r.status+'). Confira endereço/token.');
+  }catch(e){toast('Não consegui falar com o Holyrics. Confira se está aberto na mesma rede.')}
+}
+function renderBirthdays(){
+  const box=$('#birthList');if(!box)return;
+  const now=new Date();
+  const list=(DB.members||[]).filter(m=>m.birth).map(m=>{
+    const [,mm,dd]=m.birth.split('-').map(Number);
+    let next=new Date(now.getFullYear(),mm-1,dd);
+    if(next<new Date(now.getFullYear(),now.getMonth(),now.getDate()))next=new Date(now.getFullYear()+1,mm-1,dd);
+    return {m,dd,mm,days:Math.round((next-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5)};
+  }).sort((a,b)=>a.days-b.days).slice(0,5);
+  box.innerHTML=list.length?list.map(({m,dd,mm,days})=>
+    `<div class="line">🎂 <b>${esc(m.name)}</b> — ${String(dd).padStart(2,'0')}/${String(mm).padStart(2,'0')}
+     ${days===0?'<span class="pill ok">É hoje! 🎉</span>':'<span class="muted">em '+days+' dia(s)</span>'}
+     ${m.whats?` <button class="btn-ghost" onclick="waBirthday('${esc(m.name)}','${esc(m.whats)}')">📱 Parabenizar</button>`:''}</div>`).join('')
+    :'<p class="muted">Cadastre o aniversário dos membros na aba Equipe para ver aqui.</p>';
+}
+function waBirthday(name,whats){
+  let digits=normPhone(whats);if(digits.length<=11)digits='55'+digits;
+  const txt=`🎂 Parabéns, ${name}! Que Deus abençoe sua vida, sua família e seu ministério. Feliz aniversário! 🎉🙏`;
+  window.open('https://wa.me/'+digits+'?text='+encodeURIComponent(txt),'_blank');
+}
+let installPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e});
+async function installApp(){
+  if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;return}
+  toast('📲 No Chrome: toque nos ⋮ (três pontinhos) → "Adicionar à tela inicial".');
+}
+function exportReportCSV(){
+  const rows=[['Nome','Funções','Ministério','Escalado','Confirmado','Não pode']];
+  (DB.members||[]).forEach(m=>{
+    let esc2=0,sim=0,nao=0;
+    (DB.scales||[]).forEach(s=>scaleTeam(s).forEach(a=>{
+      if(normName(a.name)!==normName(m.name))return;
+      esc2++;const st=scaleStatus(s,a);if(st==='sim')sim++;if(st==='nao')nao++;
+    }));
+    rows.push([m.name,rolesText(m),m.ministry||'',esc2,sim,nao]);
+  });
+  const csv='﻿'+rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(';')).join('\n');
+  downloadFile('adoraweb-participacao.csv',csv,'text/csv;charset=utf-8');
+  toast('⬇ Relatório de participação exportado!');
+}
+
+/* ===== Check-in, avaliação, aviso de amanhã e notificações ===== */
+function checkIn(i,j){
+  const s=DB.scales[i],a=scaleTeam(s)[j];if(!s||!a)return;
+  if(!s.checkins||typeof s.checkins!=='object')s.checkins={};
+  const k=normName(a.name);
+  if(s.checkins[k]){delete s.checkins[k];save();renderAll();return toast('Check-in de '+a.name+' removido.')}
+  s.checkins[k]=Date.now();
+  if(!s.responses||typeof s.responses!=='object')s.responses={};
+  s.responses[respKey(a)]='sim';
+  if(!Array.isArray(s.confirmed))s.confirmed=[];
+  if(!s.confirmed.some(c=>normName(c)===k))s.confirmed.push(a.name);
+  save();renderAll();
+  toast('📍 Check-in feito: '+a.name+' presente!');
+}
+function renderEnsaioCheckins(s){
+  const box=$('#ensaioCheckins');if(!box)return;
+  if(!s){box.innerHTML='';return}
+  const team=scaleTeam(s);
+  const present=team.filter(a=>s.checkins&&s.checkins[normName(a.name)]);
+  box.innerHTML=`<div class="scale-card"><div class="head"><div class="avatar">📍</div>
+   <h3>Check-in do ensaio/culto: ${present.length}/${team.length} presentes</h3></div>
+   ${team.map(a=>`<div class="line">${s.checkins&&s.checkins[normName(a.name)]?'✅':'⏳'} ${esc(a.name)} <span class="muted">(${esc(a.role||'Equipe')})</span></div>`).join('')||'<p class="muted">Equipe ainda não definida nesta escala.</p>'}
+   </div>`;
+}
+function reviews(){if(!Array.isArray(DB.reviews))DB.reviews=[];return DB.reviews}
+function renderReviews(){
+  const sel=$('#revScale'),box=$('#reviewList');if(!sel||!box)return;
+  const cur=sel.value;
+  sel.innerHTML=(DB.scales||[]).map((s,i)=>`<option value="${i}">${esc(s.title)} • ${fmtDate(s.date)}</option>`).join('')
+    ||'<option value="">Nenhuma escala ainda</option>';
+  if(cur&&(DB.scales||[])[+cur])sel.value=cur;
+  const list=[...reviews()].sort((a,b)=>(b.at||0)-(a.at||0));
+  const avg=list.length?(list.reduce((a,r)=>a+(+r.stars||0),0)/list.length).toFixed(1):null;
+  box.innerHTML=(avg?`<p><b>Média dos cultos: ⭐ ${avg}</b> (${list.length} avaliação(ões))</p>`:'<p class="muted">Nenhuma avaliação ainda. Avalie o último culto abaixo.</p>')
+    +list.slice(0,5).map(r=>`<div class="line">${'⭐'.repeat(+r.stars||0)} <b>${esc(r.scaleTitle||'Culto')}</b> — ${esc(r.text||'')} <span class="muted">(${esc(r.by||'Equipe')})</span></div>`).join('');
+}
+function addReview(){
+  const s=(DB.scales||[])[+$('#revScale').value];
+  if(!s)return toast('Escolha um culto para avaliar.');
+  reviews().push({id:uid(),scaleId:s.id,scaleTitle:s.title,date:s.date,
+    stars:+$('#revStars').value,text:$('#revText').value.trim(),by:myName()||'Equipe',at:Date.now()});
+  $('#revText').value='';save();renderAll();
+  toast('⭐ Avaliação salva. Obrigado pelo retorno!');
+}
+function tomorrowISO(){
+  const d=new Date();d.setDate(d.getDate()+1);
+  return d.toISOString().slice(0,10);
+}
+function renderTomorrow(){
+  const box=$('#tomorrowList');if(!box)return;
+  const iso=tomorrowISO();
+  const list=(DB.scales||[]).map((s,i)=>({s,i})).filter(({s})=>s.date===iso);
+  box.innerHTML=list.length?list.map(({s,i})=>{
+    const team=scaleTeam(s);
+    return `<div class="scale-card"><div class="head"><div class="avatar">⏰</div><h3>${esc(s.title)} — amanhã às ${esc(s.time||'')}</h3></div>
+     <div class="line">👥 ${team.map(a=>esc(a.name)).join(', ')||'Equipe a definir'}</div>
+     <div class="actions">
+      <button class="btn" onclick="remindTomorrow(${i})">📱 Avisar a equipe no WhatsApp</button>
+      ${team.filter(a=>a.whats).map(a=>`<button class="btn-ghost" onclick="waScalePerson(${i},${team.indexOf(a)})">📱 ${esc(a.name.split(' ')[0])}</button>`).join('')}
+     </div></div>`}).join('')
+    :'<p class="muted">Nenhuma escala amanhã. Quando houver, o aviso para a equipe aparece aqui.</p>';
+  maybeNotifyTomorrow(list.map(x=>x.s));
+}
+function remindTomorrow(i){
+  const s=DB.scales[i];if(!s)return;
+  const team=scaleTeam(s);
+  const songs=(s.songIds||[]).map(id=>(DB.songs.find(x=>x.id===id)||{}).name).filter(Boolean);
+  const txt=`⏰ *Lembrete de escala — amanhã!*\n🎵 *${s.title}* às ${s.time||''} • 📍 ${s.place||''}\n👥 Equipe: ${team.map(a=>a.name+' ('+(a.role||'Equipe')+')').join(', ')}${songs.length?'\n🎶 Músicas: '+songs.join(', '):''}\nConfirme sua presença no AdoraWeb: adoraweb.com.br\nDeus abençoe! 🙏`;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+async function enableNotifications(){
+  if(!('Notification' in window))return toast('Este navegador não suporta notificações.');
+  const p=await Notification.requestPermission();
+  toast(p==='granted'?'🔔 Avisos ativados neste celular!':'Permissão de aviso não concedida.');
+  if(p==='granted')renderTomorrow();
+}
+function maybeNotifyTomorrow(list){
+  if(!list.length||!('Notification' in window)||Notification.permission!=='granted')return;
+  const key='adoraweb_aviso_'+tomorrowISO();
+  if(localStorage.getItem(key))return;
+  localStorage.setItem(key,'1');
+  try{new Notification('⏰ AdoraWeb — escala amanhã',{
+    body:list.map(s=>s.title+' às '+(s.time||'')).join(' • ')})}catch(e){}
+}
+
+/* ===== Modo Palco, busca rápida, tema e mais tocadas ===== */
+let stageIdx=0,stageMode='lyrics',stageSize=30;
+function stageSongs(){
+  const sel=$('#ensaioScale');
+  const s=sel?(DB.scales||[])[+sel.value]:null;
+  if(s&&(s.songIds||[]).length)return s.songIds.map(id=>DB.songs.find(x=>x.id===id)).filter(Boolean);
+  return DB.songs||[];
+}
+function openStage(){
+  const list=stageSongs();if(!list.length)return toast('Nenhuma música para o palco.');
+  stageIdx=0;$('#stage').classList.add('on');renderStage();
+  try{document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()}catch(e){}
+}
+function closeStage(){
+  $('#stage').classList.remove('on');
+  try{document.exitFullscreen&&document.exitFullscreen()}catch(e){}
+}
+function renderStage(){
+  const list=stageSongs();const x=list[stageIdx];if(!x)return closeStage();
+  $('#stageTitle').textContent=(stageIdx+1)+'/'+list.length+' • '+x.name;
+  const sel=$('#ensaioScale'),sc=sel?(DB.scales||[])[+sel.value]:null;
+  $('#stageMeta').textContent=(x.artist||'')+' • Tom '+(sc?scaleSongKey(sc,x):(x.key||''))+(x.bpm?' • '+x.bpm+' BPM':'');
+  const body=$('#stageBody');
+  body.style.fontSize=stageSize+'px';
+  body.textContent=(stageMode==='lyrics'?(x.lyrics||'Sem letra cadastrada.'):(x.chords||'Sem cifra cadastrada.'));
+  body.scrollTop=0;
+}
+function stageMove(d){
+  const list=stageSongs();
+  stageIdx=Math.min(list.length-1,Math.max(0,stageIdx+d));renderStage();
+}
+function stageFont(d){stageSize=Math.min(56,Math.max(18,stageSize+d));renderStage()}
+function stageToggle(){stageMode=stageMode==='lyrics'?'chords':'lyrics';renderStage()}
+function renderGlobalSearch(){
+  const q=normName($('#globalSearch').value);const box=$('#globalResults');
+  if(q.length<2){box.innerHTML='';return}
+  const songs=(DB.songs||[]).map((x,i)=>({x,i})).filter(({x})=>normName(x.name+' '+(x.artist||'')).includes(q)).slice(0,5);
+  const members=(DB.members||[]).filter(m=>normName(m.name).includes(q)).slice(0,5);
+  const scales=(DB.scales||[]).filter(s=>normName(s.title).includes(q)).slice(0,5);
+  box.innerHTML=
+    songs.map(({x,i})=>`<div class="line">🎵 <b>${esc(x.name)}</b> <span class="muted">${esc(x.artist||'')} • Tom ${esc(x.key||'')}</span> <button class="btn-ghost" onclick="go('repertorio');viewSong(${i})">Abrir</button></div>`).join('')
+    +members.map(m=>`<div class="line">👤 <b>${esc(m.name)}</b> <span class="muted">${esc(rolesText(m))}</span></div>`).join('')
+    +scales.map(s=>`<div class="line">📅 <b>${esc(s.title)}</b> <span class="muted">${fmtDate(s.date)} às ${esc(s.time||'')}</span></div>`).join('')
+    ||'<p class="muted">Nada encontrado.</p>';
+}
+function applyTheme(){
+  document.body.classList.toggle('dark',localStorage.getItem('adoraweb_theme')==='dark');
+}
+function toggleTheme(){
+  const dark=!document.body.classList.contains('dark');
+  localStorage.setItem('adoraweb_theme',dark?'dark':'light');applyTheme();
+  toast(dark?'🌙 Modo escuro ativado.':'☀️ Modo claro ativado.');
+}
+function renderTopSongs(){
+  const box=$('#topSongs');if(!box)return;
+  const count={};
+  (DB.scales||[]).forEach(s=>(s.songIds||[]).forEach(id=>count[id]=(count[id]||0)+1));
+  const list=Object.entries(count).map(([id,n])=>({x:DB.songs.find(s=>s.id===id),n}))
+    .filter(o=>o.x).sort((a,b)=>b.n-a.n).slice(0,10);
+  const max=list.length?list[0].n:1;
+  box.innerHTML=list.length?list.map(({x,n},i)=>
+    `<div class="line">${i===0?'🥇':i===1?'🥈':i===2?'🥉':'🎵'} <b>${esc(x.name)}</b> <span class="muted">${n} vez(es)</span>
+     <div style="height:8px;border-radius:99px;background:linear-gradient(90deg,#7c3aed,#f59e0b);width:${Math.round(n/max*100)}%"></div></div>`).join('')
+    :'<p class="muted">Quando as escalas tiverem músicas, o ranking aparece aqui.</p>';
+}
+
+/* ===== Tom por culto, impressão de cifras e devocional ===== */
+function scaleSongKey(s,song){
+  return (s&&s.songKeys&&s.songKeys[song.id])||song.key||'C';
+}
+function setScaleSongKey(songId,key){
+  const sel=$('#ensaioScale');const s=sel?(DB.scales||[])[+sel.value]:null;
+  if(!s)return;
+  if(!s.songKeys||typeof s.songKeys!=='object')s.songKeys={};
+  s.songKeys[songId]=key;save();renderAll();
+  toast('🎵 Tom neste culto: '+key);
+}
+function printScaleSongs(){
+  const sel=$('#ensaioScale');const s=sel?(DB.scales||[])[+sel.value]:null;
+  if(!s)return toast('Escolha uma escala.');
+  const songs=(s.songIds||[]).map(id=>DB.songs.find(x=>x.id===id)).filter(Boolean);
+  if(!songs.length)return toast('Esta escala não tem músicas marcadas.');
+  const html='<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>Cifras — '+esc(s.title)+'</title>'
+   +'<style>body{font-family:Arial,sans-serif;margin:28px;color:#111}h1{font-size:22px}h2{font-size:19px;margin:26px 0 4px}'
+   +'.meta{color:#555;margin-bottom:10px}pre{white-space:pre-wrap;font-family:"Courier New",monospace;font-size:14px;line-height:1.45}'
+   +'.song{page-break-inside:avoid;border-top:2px solid #5b21b6;padding-top:8px}@media print{button{display:none}}</style></head><body>'
+   +'<h1>🎵 '+esc(s.title)+' — '+fmtDate(s.date)+' às '+esc(s.time||'')+'</h1>'
+   +'<div class="meta">Cifras da escala • AdoraWeb</div>'
+   +'<button onclick="window.print()" style="padding:12px 20px;font-size:16px">🖨️ Imprimir / Salvar PDF</button>'
+   +songs.map(x=>'<div class="song"><h2>'+esc(x.name)+'</h2><div class="meta">'
+     +(x.artist?esc(x.artist)+' • ':'')+'Tom <b>'+esc(scaleSongKey(s,x))+'</b>'+(x.bpm?' • '+x.bpm+' BPM':'')+'</div>'
+     +'<pre>'+esc(x.chords||x.lyrics||'Sem cifra cadastrada.')+'</pre></div>').join('')
+   +'</body></html>';
+  const w=window.open('','_blank');
+  if(!w)return toast('Permita pop-ups para imprimir as cifras.');
+  w.document.write(html);w.document.close();
+}
+function renderDevotional(){
+  const box=$('#devotionalView');if(!box)return;
+  const d=DB.devotional;
+  box.innerHTML=d&&(d.verse||d.text)
+    ?`<p><b>${esc(d.verse||'')}</b></p><p style="margin-top:6px">${esc(d.text||'')}</p>`
+    :'<p class="muted">Nenhum devocional publicado ainda. Escreva abaixo para a equipe.</p>';
+  if(d&&document.activeElement!==$('#devVerse'))$('#devVerse').value=d.verse||'';
+  if(d&&document.activeElement!==$('#devText'))$('#devText').value=d.text||'';
+}
+function saveDevotional(){
+  DB.devotional={verse:$('#devVerse').value.trim(),text:$('#devText').value.trim(),at:Date.now()};
+  save();renderAll();toast('🕊️ Devocional publicado para a equipe!');
+}
+function shareDevotional(){
+  const d=DB.devotional||{verse:$('#devVerse').value.trim(),text:$('#devText').value.trim()};
+  if(!d.verse&&!d.text)return toast('Escreva o devocional primeiro.');
+  const txt='🕊️ *Devocional da semana — AdoraWeb*\n\n'+(d.verse?'📖 '+d.verse+'\n\n':'')+(d.text||'')+'\n\nDeus abençoe a equipe! 🙏';
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
 function renderAll(){
   renderRolePickers();applyPermClasses();
   $('#churchName').textContent=DB.church+' • '+DB.ministry;
@@ -767,7 +1476,7 @@ function renderAll(){
   $('#statEscalas').textContent=DB.scales.length+' escalas';
   $('#statMusicas').textContent=DB.songs.length+' músicas';
   $('#statMembros').textContent=DB.members.length+' membros';
-  renderCalendar();renderScales();renderSongs();renderMembers();renderAgenda();renderMsgs();renderReports();renderBoletins();
+  renderCalendar();renderScales();renderSongs();renderMembers();renderAgenda();renderMsgs();renderReports();renderBoletins();renderLive();renderSwaps();renderMinistries();renderEnsaio();renderBirthdays();loadHolyricsCfg();renderTomorrow();renderReviews();renderTopSongs();applyTheme();renderDevotional();
 }
 function renderCalendar(){
   const now=new Date(),y=now.getFullYear(),m=now.getMonth();
@@ -846,17 +1555,20 @@ function scaleItem(s){
       ${canAnswer?`<button class="btn" onclick="answerScale(${idx},${j},'sim')">✅ Confirmo</button>
       <button class="btn-danger" onclick="answerScale(${idx},${j},'nao')">❌ Não posso</button>`:''}
       ${a.whats?`<button class="btn-ghost" onclick="waScalePerson(${idx},${j})">📱 WhatsApp</button>`:''}
+      <button class="btn-ghost" onclick="requestSwap(${idx},${j})">🔁 Pedir troca</button>
+      <button class="btn-ghost" onclick="checkIn(${idx},${j})">${s.checkins&&s.checkins[normName(a.name)]?'📍 Presente ✓':'📍 Check-in'}</button>
      </div></div>`}).join('');
   return `<div class="scale-card">
    <div class="head"><div class="avatar">📅</div><h3>${esc(s.title)}</h3></div>
    <div class="line">🗓️ ${fmtDate(s.date)} às ${esc(s.time||'')}</div>
-   <div class="line">📍 ${esc(s.place||'')}</div>
+   <div class="line">📍 ${esc(s.place||'')}${s.ministry?' • ⛪ '+esc(s.ministry):''}</div>
    <div class="line">👥 ${team.length} escalado(s) • ✅ ${sim} confirmado(s) • ❌ ${nao} não pode(m) • ⏳ ${pend} aguardando</div>
    <div>${rows||'<div class="line">Equipe ainda não definida.</div>'}</div>
    <div class="line" style="margin-top:8px">🎶 Músicas (toque para abrir vídeo, áudio, letra e cifra):</div>
    <div>${scaleSongsHTML(s)}</div>
    <div class="actions">
    <button class="btn" onclick="shareScale(${idx})">📱 Enviar escala no WhatsApp</button>
+   <button class="btn-ghost" onclick="remindPending(${idx})">⏰ Cobrar confirmações (${pend})</button>
    ${canBuildScale()?`<button class="btn-ghost" onclick="editScale(${idx})">✏️ Editar</button>
    <button class="btn-ghost" onclick="dupScale(${idx})">🔁 Duplicar</button>
    <button class="btn-danger" onclick="delScale(${idx})">Excluir</button>`:''}</div></div>`;
@@ -950,7 +1662,7 @@ function editScale(i){
   const s=DB.scales[i];if(!s)return;editingScale=i;
   $('#scaleFormTitle').textContent='Editar escala: '+s.title;
   $('#sTitle').value=s.title||'';$('#sDate').value=s.date||'';
-  $('#sTime').value=s.time||'19:00';$('#sPlace').value=s.place||'';
+  $('#sTime').value=s.time||'19:00';$('#sPlace').value=s.place||'';if($('#sMinistry'))$('#sMinistry').value=s.ministry||ministries()[0];
   const team=scaleTeam(s);
   const pickedIds=team.filter(a=>a.memberId).map(a=>a.memberId+'|'+(a.role||''));
   const extra=team.filter(a=>!a.memberId).map(a=>a.name+(a.role?' ('+a.role+')':''));
@@ -970,7 +1682,7 @@ function renderScalePicks(pickedMembers,pickedSongs){
   $('#sTeamPick').innerHTML=roles.length?roles.map(r=>`<h4>${esc(r)}${MUSICAL_ROLES.includes(r)?' 🎵':''}</h4>`+
     byRole[r].map(m=>`<label class="pick-item" style="text-transform:none;letter-spacing:0;margin:0">
       <input type="checkbox" class="pick-member" value="${esc(m.id+'|'+r)}" ${curM.includes(m.id+'|'+r)?'checked':''}>
-      ${avatarHTML(m)}<span class="grow">${esc(m.name)}<div class="sub">Escalar como ${esc(r)} • Funções: ${esc(rolesText(m))}${m.whats?' • 📱 '+esc(m.whats):''}</div></span></label>`).join('')
+      ${avatarHTML(m)}<span class="grow">${esc(m.name)}<div class="sub">Escalar como ${esc(r)} • Funções: ${esc(rolesText(m))}${m.whats?' • 📱 '+esc(m.whats):''}${m.ministry?' • ⛪ '+esc(m.ministry):''}</div></span></label>`).join('')
     ).join(''):'<p class="muted">Nenhum membro cadastrado ainda. Cadastre na aba Equipe ou use o texto abaixo.</p>';
   const q=normName($('#sSongSearch')?.value||'');
   const songs=(DB.songs||[]).filter(x=>!q||normName(x.name).includes(q));
@@ -1016,7 +1728,7 @@ function addScale(){
       assignments.push({memberId:m?.id||'',name,role:mm?mm[2].trim():(rolesOf(m)[0]||''),roles:rolesOf(m),whats:m?.whats||m?.phone||''});}
   });
   const songIds=[...document.querySelectorAll('.pick-song:checked')].map(x=>x.value);
-  const data={title,date:$('#sDate').value,time:$('#sTime').value,
+  const data={title,date:$('#sDate').value,time:$('#sTime').value,ministry:$('#sMinistry')?.value||'',
     place:$('#sPlace').value||'Salão Principal',
     team:assignments.map(a=>a.name+(a.role?' ('+a.role+')':'')).join(', '),
     songs:$('#sSongs').value.trim(),assignments,songIds,
@@ -1216,7 +1928,7 @@ function openMemberAdd(){editingMember=-1;$('#mbName').value='';$('#mbWhats').va
   $('#mbRoles').innerHTML=rolePickerHTML('pick-role-member',['Vocal']);
   $('#memberAdd').style.display='block';$('#memberAdd').scrollIntoView({behavior:'smooth'})}
 function editMember(i){const m=DB.members[i];if(!m)return;editingMember=i;
-  $('#mbName').value=m.name||'';$('#mbWhats').value=m.whats||m.phone||'';
+  $('#mbName').value=m.name||'';$('#mbWhats').value=m.whats||m.phone||'';if($('#mbMinistry'))$('#mbMinistry').value=m.ministry||ministries()[0];if($('#mbBirth'))$('#mbBirth').value=m.birth||'';
   $('#mbRoles').innerHTML=rolePickerHTML('pick-role-member',rolesOf(m));
   $('#memberAdd').style.display='block';$('#memberAdd').scrollIntoView({behavior:'smooth'});
   toast('✏️ Editando funções de '+m.name)}
@@ -1226,11 +1938,11 @@ function addMember(){const name=$('#mbName').value.trim();if(!name)return toast(
   if(!roles.length)return toast('Marque pelo menos uma função.');
   const whats=$('#mbWhats').value.trim();
   if(editingMember>=0&&DB.members[editingMember]){
-    Object.assign(DB.members[editingMember],{name,role:roles.join(', '),roles,whats,phone:whats});
+    Object.assign(DB.members[editingMember],{name,role:roles.join(', '),roles,whats,phone:whats,ministry:$('#mbMinistry')?.value||'',birth:$('#mbBirth')?.value||''});
     editingMember=-1;$('#memberAdd').style.display='none';save();renderAll();
     return toast('✅ Funções de '+name+' atualizadas: '+roles.join(', '))}
   if(isDuplicate(name,whats))return toast('⚠️ Este membro já está cadastrado com este nome e número.');
-  DB.members.push({id:uid(),name,role:roles.join(', '),roles,whats,phone:whats});
+  DB.members.push({id:uid(),name,role:roles.join(', '),roles,whats,phone:whats,ministry:$('#mbMinistry')?.value||'',birth:$('#mbBirth')?.value||''});
   $('#memberAdd').style.display='none';save();renderAll();toast('✅ Membro adicionado com as funções: '+roles.join(', '))}
 function delMember(i){if(confirm('Excluir este membro?')){DB.members.splice(i,1);save();renderAll()}}
 function copyCode(){navigator.clipboard?.writeText(DB.ministryCode);toast('📋 Código copiado: '+DB.ministryCode)}
@@ -1317,13 +2029,13 @@ const FIREBASE_CONFIG = {
   function toCloud(d){
     const o={ministry:d.ministry||'',church:d.church||'',ministryCode:d.ministryCode,leaderName:d.leaderName||'',
       members:{},songs:{},schedules:{},messages:{},requests:{},events:{},boletins:{},boletinsSeeded:!!d.boletinsSeeded,unavail:{},integrations:d.integrations||{}};
-    (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:rolesText(m),roles:rolesOf(m),phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null});
-    (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.lyrics||'',chords:x.chords||'',link:x.link||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||''});
+    (d.members||[]).forEach(m=>o.members[m.id]={id:m.id,name:m.name,role:rolesText(m),roles:rolesOf(m),phone:m.phone||m.whats||'',whats:m.whats||m.phone||'',email:m.email||'',photo:m.photo||null,ministry:m.ministry||'',birth:m.birth||''});
+    (d.songs||[]).forEach(x=>o.songs[x.id]={id:x.id,title:x.name,artist:x.artist||'',key:x.key,bpm:x.bpm||0,folder:x.cat||'',cat:x.cat||'',lyrics:x.lyrics||'',chords:x.chords||'',link:x.link||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||'',playback:x.playback||''});
     (d.scales||[]).forEach(x=>o.schedules[x.id]={id:x.id,title:x.title,date:x.date||'',time:x.time||'',place:x.place||'',
       team:x.team||'',songs:x.songs||'',
       memberIds:(x.assignments||[]).map(a=>a.memberId).filter(Boolean).length?(x.assignments||[]).map(a=>a.memberId).filter(Boolean):(x.memberIds||[]),
       songIds:x.songIds||[],assignments:x.assignments||[],responses:x.responses||{},
-      confirmedNames:x.confirmed||[],confirmed:x.confirmedObj||{},published:true,notes:x.notes||''});
+      confirmedNames:x.confirmed||[],confirmed:x.confirmedObj||{},published:true,notes:x.notes||'',ministry:x.ministry||'',checkins:x.checkins||{},songKeys:x.songKeys||{}});
     (Array.isArray(d.unavail)?d.unavail:[]).forEach((x,i)=>{if(x)o.unavail[x.id||('u'+i)]=x});
     (d.msgs||[]).forEach(x=>o.messages[x.id]={id:x.id,from:x.from||'Equipe',text:x.text||'',at:x.at||x.when||Date.now(),when:x.when||x.at||Date.now()});
     (d.requests||[]).forEach(x=>o.requests[x.id]={id:x.id,name:x.name,phone:x.phone||x.whats||'',whats:x.whats||x.phone||'',role:rolesText(x),roles:rolesOf(x),photo:x.photo||null,status:x.status||'pendente',at:x.at||Date.now()});
@@ -1331,12 +2043,17 @@ const FIREBASE_CONFIG = {
     (d.boletins||[]).forEach(x=>o.boletins[x.id]={id:x.id,title:x.title||'',date:x.date||'',time:x.time||'',
       verse:x.verse||'',direcao:x.direcao||'',mensagem:x.mensagem||'',ministracao:x.ministracao||'',
       back:x.back||'',leitura:x.leitura||'',items:Array.isArray(x.items)?x.items:[]});
+    o.live=d.live||null;
+    o.swaps={};(d.swaps||[]).forEach(x=>{if(x&&x.id)o.swaps[x.id]=x});
+    o.ministries=d.ministries||[];
+    o.reviews={};(d.reviews||[]).forEach(x=>{if(x&&x.id)o.reviews[x.id]=x});
+    o.devotional=d.devotional||null;
     return clean(o);
   }
   function fromCloud(v){
     const list=k=>Object.keys(v[k]||{}).sort().map(id=>({id,...v[k][id]}));
     const members=list('members').map(m=>({...m,roles:rolesOf(m),role:rolesText(m),whats:m.whats||m.phone||'',phone:m.phone||m.whats||''}));
-    const songs=list('songs').map(x=>({...x,name:x.name||x.title||'',lyrics:x.lyrics&&x.lyrics!==x.chords?x.lyrics:'',chords:x.chords||x.lyrics||'',cat:x.cat||x.folder||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||'',link:x.link||'',artist:x.artist||''}));
+    const songs=list('songs').map(x=>({...x,name:x.name||x.title||'',lyrics:x.lyrics&&x.lyrics!==x.chords?x.lyrics:'',chords:x.chords||x.lyrics||'',cat:x.cat||x.folder||'',cifraLink:x.cifraLink||'',video:x.video||'',audio:x.audio||'',playback:x.playback||'',link:x.link||'',artist:x.artist||''}));
     const mName=id=>members.find(m=>m.id===id)?.name||'';
     const sName=id=>songs.find(x=>x.id===id)?.name||'';
     const scales=list('schedules').map(x=>{
@@ -1356,6 +2073,11 @@ const FIREBASE_CONFIG = {
         return bl.length||v.boletinsSeeded?bl:structuredClone(seed.boletins)})(),
       boletinsSeeded:!!v.boletinsSeeded||!(list('boletins').length),
       unavail:Object.keys(v.unavail||{}).map(id=>({id,...v.unavail[id]})),
+      swaps:Object.keys(v.swaps||{}).map(id=>({id,...v.swaps[id]})),
+      ministries:Array.isArray(v.ministries)?v.ministries:Object.values(v.ministries||{}),
+      reviews:Object.keys(v.reviews||{}).map(id=>({id,...v.reviews[id]})),
+      devotional:v.devotional||null,
+      live:v.live?{...v.live,items:Array.isArray(v.live.items)?v.live.items:Object.values(v.live.items||{})}:null,
       integrations:v.integrations||{},churches:DB.churches,devPass:DB.devPass,migrated:true};
   }
   function diff(a,b,path,out){
@@ -1506,7 +2228,7 @@ const FIREBASE_CONFIG = {
         (novos.length?'<h3>⏳ Aguardando aprovação ('+novos.length+')</h3>'+novos.map(c=>
           card(c,ped[c].igreja||'(sem nome)',(ped[c].nome||'')+' • '+(ped[c].email||'sem e-mail')+' • '+c,
             '⚠️ Mensalidade de R$ 30,00 pendente de confirmação',
-            bt(c,'pago','✅ Pagou: liberar','btn')+bt(c,'recusa','Recusar','btn-danger'))).join(''):'')
+            bt(c,'pago','✅ Pagou: liberar','btn')+bt(c,'cobrar','📱 Cobrar no WhatsApp')+bt(c,'recusa','Recusar','btn-danger'))).join(''):'')
         +'<h3 style="margin-top:14px">⛪ Igrejas cadastradas ('+codes.length+')</h3>'
         +(codes.map(c=>{
           const dias=val[c]?Math.ceil((val[c]-Date.now())/864e5):null;
@@ -1514,7 +2236,7 @@ const FIREBASE_CONFIG = {
             :'✅ Mensalidade em dia • vence '+new Date(val[c]).toLocaleDateString('pt-BR')+' ('+dias+' dias)';
           return card(c,all[c]?.church||all[c]?.ministry||ped[c]?.igreja||'(sem dados)',
             (all[c]?.leaderName||ped[c]?.nome||'')+' • '+c,st+' • R$ 30,00/mês',
-            (all[c]?bt(c,'abrir','👁 Abrir'):'')+bt(c,'pago','💰 Pagou +30 dias','btn')
+            (all[c]?bt(c,'abrir','👁 Abrir'):'')+bt(c,'pago','💰 Pagou +30 dias','btn')+bt(c,'cobrar','📱 Cobrar')
             +(off[c]?bt(c,'desbloquear','Desbloquear'):bt(c,'bloquear','Bloquear','btn-danger')));
         }).join('')||'<p class="muted">Nenhuma igreja cadastrada ainda.</p>');
     }catch(e){toast('Sem permissão ou sem conexão: '+(e.message||e))}
@@ -1526,7 +2248,14 @@ const FIREBASE_CONFIG = {
     }
     if(act!=='bloquear'&&btn&&!btn.armed){btn.armed=1;btn.textContent='Toque de novo para confirmar';return}
     try{
-      if(act==='pago'){
+      if(act==='cobrar'){
+      const ped=devData?.ped?.[code]||{},igreja=devData?.all?.[code]?.church||ped.igreja||'sua igreja';
+      const whats=(ped.whats||'').replace(/\D/g,'');
+      const txt='Olá! Aqui é da Souza Tecnologia. A mensalidade do AdoraWeb de '+igreja+' é R$ 30,00. Para manter o acesso liberado, faça o Pix e me envie o comprovante por aqui. Deus abençoe!';
+      window.open('https://wa.me/'+(whats?(whats.length<=11?'55'+whats:whats):'')+'?text='+encodeURIComponent(txt),'_blank');
+      return;
+    }
+    if(act==='pago'){
         const cur=devData?.val?.[code]||0;
         await db.ref('validade/'+code).set(Math.max(Date.now(),cur)+30*864e5);
         await db.ref('bloqueados/'+code).remove();
